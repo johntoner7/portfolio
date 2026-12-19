@@ -24,7 +24,9 @@ import { ExplorePanel } from "@/components/explore/ExplorePanel";
 import { ExploreCredits } from "@/components/explore/ExploreCredits";
 import { PhotoScrapbook } from "@/components/photos/PhotoScrapbook";
 import { ColourWheel } from "@/components/explore/ColourWheel";
-import type { PlayerHandle } from "@/components/explore/ExploreScene";
+// types only: the scene itself is lazy-loaded below
+import type { Lamps, PlayerHandle, Seat } from "@/components/explore/ExploreScene";
+import { LaptopTerminal } from "@/components/explore/LaptopTerminal";
 import {
   BOARD_INKS,
   BOARD_NIBS,
@@ -145,6 +147,9 @@ export function Explore() {
   const setNoteText = useRef<((text: string) => void) | null>(null);
   const deselectNote = useRef<(() => void) | null>(null);
   const deleteNote = useRef<(() => void) | null>(null);
+  const sitOnSofa = useRef<(() => void) | null>(null);
+  const sitAtLaptop = useRef<((done: () => void) => void) | null>(null);
+  const standUp = useRef<(() => void) | null>(null);
   const handle: PlayerHandle = useMemo(
     () => ({
       walking,
@@ -159,9 +164,18 @@ export function Explore() {
       setNoteText,
       deselectNote,
       deleteNote,
+      sitOnSofa,
+      sitAtLaptop,
+      standUp,
     }),
     [],
   );
+  // the desk lamp, fairy lights and floor lamp, each clicked on and off by itself
+  const [lamps, setLamps] = useState<Lamps>({ desk: true, fairy: true, floor: true });
+  // sat on the sofa or at the desk; the scene reports it once the camera has settled
+  const [seated, setSeated] = useState<Seat | null>(null);
+  // the laptop, opened as a terminal
+  const [terminalOpen, setTerminalOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [arriving, setArriving] = useState(true);
   // the controls stay out of the way until the stand-up move has finished
@@ -343,6 +357,32 @@ export function Explore() {
     setHasDrawing(true);
     setSendStatus("idle");
   }, []);
+  /*
+   * The wall switch works the room's lights, which is the site's own
+   * light/dark theme. Setting the class is enough on its own — `useThemeMode`
+   * watches it — and localStorage is what makes the choice stick across
+   * pages, matching the nav's toggle.
+   */
+  const flickLights = useCallback(() => {
+    const next = theme === "dark" ? "light" : "dark";
+    document.documentElement.classList.toggle("light", next === "light");
+    window.localStorage.setItem("theme", next);
+  }, [theme]);
+
+  // sit right down at the laptop and the site comes up
+  const goToSite = useCallback(() => {
+    walking.current = false;
+    setTerminalOpen(false);
+    setExitTo("site");
+    setLeaving(true);
+    sitDown.current?.(() => {
+      // land at the top of the site, not deep-linked into a section
+      window.scrollTo(0, 0);
+      navigate("/");
+      window.requestAnimationFrame(() => window.scrollTo(0, 0));
+    });
+  }, [navigate]);
+
   const handleSelect = useCallback(
     (id: string) => {
       setHintVisible(false);
@@ -361,12 +401,6 @@ export function Explore() {
         standAtBoard.current?.(() => setDrawingOpen(true), bandPx());
         return;
       }
-      /*
-       * The wall switch works the room's lights, which is the site's own
-       * light/dark theme. Setting the class is enough on its own —
-       * `useThemeMode` watches it — and localStorage is what makes the
-       * choice stick across pages, matching the nav's toggle.
-       */
       if (id === "clock") {
         setClockNote(true);
         if (clockTimer.current) window.clearTimeout(clockTimer.current);
@@ -374,23 +408,26 @@ export function Explore() {
         return;
       }
       if (id === "lightswitch") {
-        const next = theme === "dark" ? "light" : "dark";
-        document.documentElement.classList.toggle("light", next === "light");
-        window.localStorage.setItem("theme", next);
+        flickLights();
+        return;
+      }
+      if (id === "desklamp" || id === "fairylights" || id === "floorlamp") {
+        const which = id === "desklamp" ? "desk" : id === "fairylights" ? "fairy" : "floor";
+        setLamps((current) => ({ ...current, [which]: !current[which] }));
+        return;
+      }
+      if (id === "sofa") {
+        walking.current = false;
+        setPressed(false);
+        sitOnSofa.current?.();
         return;
       }
       const item = exploreItems.find((entry) => entry.id === id);
-      // the laptop is the way back: sit down at it and the site comes up
+      // the laptop: pull up the chair and it opens as a terminal (whose `site` is the way back)
       if (item?.exitsToSite) {
         walking.current = false;
-        setExitTo("site");
-        setLeaving(true);
-        sitDown.current?.(() => {
-          // land at the top of the site, not deep-linked into a section
-          window.scrollTo(0, 0);
-          navigate("/");
-          window.requestAnimationFrame(() => window.scrollTo(0, 0));
-        });
+        setPressed(false);
+        sitAtLaptop.current?.(() => setTerminalOpen(true));
         return;
       }
       /*
@@ -415,8 +452,30 @@ export function Explore() {
       }
       setSelectedId(id);
     },
-    [navigate, theme],
+    [flickLights],
   );
+
+  const closeTerminal = useCallback(() => {
+    setTerminalOpen(false);
+    standUp.current?.();
+  }, []);
+
+  // the terminal's `sit`: get up from the desk and go and sit on the sofa instead
+  const sitFromTerminal = useCallback(() => {
+    setTerminalOpen(false);
+    standUp.current?.();
+    sitOnSofa.current?.();
+  }, []);
+
+  // Esc gets you up off the sofa
+  useEffect(() => {
+    if (seated !== "sofa") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") standUp.current?.();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [seated]);
 
   const leaveDrawing = useCallback(() => {
     leaveBoard.current?.();
@@ -655,7 +714,7 @@ export function Explore() {
     </>
   );
 
-  const overlaysHidden = photosOpen || drawingOpen;
+  const overlaysHidden = photosOpen || drawingOpen || terminalOpen;
   const overlayHits: React.CSSProperties["pointerEvents"] = overlaysHidden ? "none" : "auto";
 
   const setWalking = (value: boolean) => {
@@ -704,8 +763,10 @@ export function Explore() {
           onMove={dismissHint}
           onDrawStart={markDrawn}
           onNoteSelect={handleNoteSelect}
+          onSeatChange={setSeated}
           quality={isMobile ? "mobile" : "desktop"}
           weather={weather}
+          lamps={lamps}
         />
       </Suspense>
 
@@ -1353,6 +1414,33 @@ export function Explore() {
           The time and weather are accurate to Belfast!
         </div>
       )}
+
+      {/* on the sofa: the one way up that doesn't need knowing a key or a gesture */}
+      {seated === "sofa" && !overlaysHidden && (
+        <button
+          type="button"
+          onClick={() => standUp.current?.()}
+          style={{
+            ...overlayButton,
+            position: "absolute",
+            left: "50%",
+            transform: "translateX(-50%)",
+            bottom: "calc(116px + env(safe-area-inset-bottom))",
+            zIndex: 30,
+          }}
+        >
+          Stand up
+          {!isTouch && <span style={{ color: "rgb(var(--color-muted))", fontSize: 12 }}>Esc</span>}
+        </button>
+      )}
+
+      <LaptopTerminal
+        open={terminalOpen}
+        onClose={closeTerminal}
+        onSite={goToSite}
+        onLights={flickLights}
+        onSit={sitFromTerminal}
+      />
 
       <ExplorePanel item={selected} onClose={() => setSelectedId(null)} />
       <ExploreCredits open={creditsOpen} onClose={() => setCreditsOpen(false)} />

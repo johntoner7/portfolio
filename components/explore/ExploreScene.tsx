@@ -49,6 +49,13 @@ const EYE_HEIGHT = 1.6;
 const START = new THREE.Vector2(0.4, ROOM_Z - 1.05);
 const WALK_SPEED = 2.6;
 const LABEL_RANGE = 4.5;
+/*
+ * How close to the middle of the view an object has to be for its click hint
+ * to show: fully within 5 degrees, gone by 10. Narrow enough that of the
+ * things on the desk, only the one you are looking at shows its hint.
+ */
+const LOOK_INNER = Math.cos(THREE.MathUtils.degToRad(5));
+const LOOK_OUTER = Math.cos(THREE.MathUtils.degToRad(10));
 
 
 /*
@@ -151,7 +158,8 @@ const PROP_OBSTACLES: [number, number, number][] = [
 
 const themes = {
   dark: {
-    wall: "#241f18",
+    // warm plaster, light enough to read as the room's walls with the lights off
+    wall: "#9a8b74",
     trim: "#3a3226",
     ceiling: "#221d15",
     beam: "#3c3226",
@@ -186,7 +194,8 @@ const themes = {
    * stronger ceiling lamp, daylight through the window, and the haze outside.
    */
   light: {
-    wall: "#241f18",
+    // warm plaster, light enough to read as the room's walls with the lights off
+    wall: "#9a8b74",
     trim: "#3a3226",
     ceiling: "#221d15",
     beam: "#3c3226",
@@ -242,6 +251,10 @@ type SceneRefs = {
 
 
 const SceneCtx = createContext<MutableRefObject<SceneRefs> | null>(null);
+/** Which of the room's own lamps are switched on; each is clicked on and off by itself. */
+export type Lamps = { desk: boolean; fairy: boolean; floor: boolean };
+export const LAMPS_ON: Lamps = { desk: true, fairy: true, floor: true };
+const LampsCtx = createContext<Lamps>(LAMPS_ON);
 const QualityCtx = createContext<Quality>("desktop");
 /** Live Belfast conditions, or null when the fetch hasn't landed / failed. */
 const WeatherCtx = createContext<Weather | null>(null);
@@ -336,13 +349,21 @@ function ClickHint({
   const el = useRef<HTMLDivElement>(null);
   const anchor = useRef<THREE.Group>(null);
   const world = useMemo(() => new THREE.Vector3(), []);
+  const forward = useMemo(() => new THREE.Vector3(), []);
+  const toward = useMemo(() => new THREE.Vector3(), []);
   const t = themes[theme];
 
   useFrame(({ camera }) => {
     if (!el.current || !anchor.current) return;
     anchor.current.getWorldPosition(world);
     const dist = world.distanceTo(camera.position);
-    const shown = hidden?.() ? 0 : THREE.MathUtils.clamp((LABEL_RANGE - dist) / 2, 0, 1);
+    // only the thing you are looking at: the hint fades in as it nears the middle of the view
+    camera.getWorldDirection(forward);
+    toward.copy(world).sub(camera.position).normalize();
+    const aim = THREE.MathUtils.smoothstep(forward.dot(toward), LOOK_OUTER, LOOK_INNER);
+    const near = THREE.MathUtils.clamp((LABEL_RANGE - dist) / 2, 0, 1);
+    // capped below full so the hints sit back behind the room rather than on top of it
+    const shown = hidden?.() ? 0 : 0.85 * aim * near;
     el.current.style.opacity = String(shown);
   });
 
@@ -355,7 +376,7 @@ function ClickHint({
         arrow was landing between device pixels — which is what read as
         off-centre. The glyph itself is dead centre in its own viewBox.
       */}
-      <Html center distanceFactor={3.5} zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
+      <Html center distanceFactor={2.2} zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
         <div
           ref={el}
           style={{
@@ -369,7 +390,7 @@ function ClickHint({
             height: 32,
             borderRadius: "50%",
             background: t.labelBg,
-            border: `2px solid ${accent}`,
+            border: `1.5px solid ${accent}`,
             backdropFilter: "blur(4px)",
           }}
         >
@@ -462,8 +483,12 @@ function fairyY(z: number) {
   return FAIRY.top - FAIRY.sag * 4 * t * (1 - t);
 }
 
+/** the middle of the string, where it is clicked and its hint sits */
+const FAIRY_MID = { y: 2.3, z: (FAIRY.from + FAIRY.to) / 2 };
+
 function FairyLights({ theme }: { theme: ThemeName }) {
   const still = useMemo(prefersReducedMotion, []);
+  const on = useContext(LampsCtx).fairy;
   const bulbs = useRef<THREE.InstancedMesh>(null);
 
   const { wire, points } = useMemo(() => {
@@ -485,7 +510,11 @@ function FairyLights({ theme }: { theme: ThemeName }) {
 
   useEffect(() => () => wire.dispose(), [wire]);
 
-  const glow = useMemo(() => new THREE.Color(theme === "dark" ? "#ffc864" : "#f6dfaa"), [theme]);
+  // switched off, the bulbs are just glass on a wire
+  const glow = useMemo(
+    () => new THREE.Color(!on ? "#5b5347" : theme === "dark" ? "#ffc864" : "#f6dfaa"),
+    [theme, on],
+  );
   const scratch = useMemo(() => new THREE.Color(), []);
 
   useEffect(() => {
@@ -503,7 +532,7 @@ function FairyLights({ theme }: { theme: ThemeName }) {
 
   useFrame((state) => {
     const mesh = bulbs.current;
-    if (!mesh || still || theme !== "dark") return;
+    if (!mesh || still || theme !== "dark" || !on) return;
     // a slow, uneven shimmer: each bulb on its own phase
     const t = state.clock.elapsedTime;
     for (let i = 0; i < points.length; i++) {
@@ -514,10 +543,19 @@ function FairyLights({ theme }: { theme: ThemeName }) {
   });
 
   // a faint warm wash down the wall they hang on, only once the room is dark
-  const wash = themes[theme].practical * 0.7;
+  const wash = on ? themes[theme].practical * 0.7 : 0;
 
   return (
-    <group>
+    <Interactable id="fairylights" position={[FAIRY.x, FAIRY_MID.y, FAIRY_MID.z]}>
+      {/*
+        Kept clear of the whiteboard's top edge (2.11m), so a click on the
+        board is never taken by the string above it.
+      */}
+      <HitProxy size={[0.2, 0.28, FAIRY.to - FAIRY.from]} position={[0.08, 0, 0]} />
+      <group position={[0.1, -0.14, 0]}>
+        <ClickHint accent="#e8c46a" theme={theme} />
+      </group>
+      <group position={[-FAIRY.x, -FAIRY_MID.y, -FAIRY_MID.z]}>
       <pointLight
         position={[FAIRY.x + 0.4, FAIRY.top - 0.3, (FAIRY.from + FAIRY.to) / 2]}
         distance={6}
@@ -553,7 +591,8 @@ function FairyLights({ theme }: { theme: ThemeName }) {
         <sphereGeometry args={[0.019, 10, 8]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
-    </group>
+      </group>
+    </Interactable>
   );
 }
 
@@ -1814,12 +1853,18 @@ function Lounge({ theme }: { theme: ThemeName }) {
   const couch = useModel("couch", { materials: { DarkRed: colours.body, Red: colours.seat } });
 
   return (
-    <group>
+    // click it to sit down on it
+    <Interactable id="sofa" position={[COUCH.x, 0, COUCH.z]}>
       {/* the model faces +z; turned to face into the room from the right wall */}
-      <group position={[COUCH.x, 0, COUCH.z]} rotation={[0, -Math.PI / 2, 0]}>
+      <group rotation={[0, -Math.PI / 2, 0]}>
         <primitive object={couch} scale={COUCH_SCALE} position={[0, 0, -0.3 * COUCH_SCALE]} />
       </group>
-    </group>
+      {/* stops short of the floor lamp at the door end */}
+      <HitProxy size={[COUCH_DEPTH, 0.8, 2.0]} position={[0, 0.4, 0]} />
+      <group position={[-0.15, 0.7, 0]}>
+        <ClickHint accent="#9fb59a" theme={theme} />
+      </group>
+    </Interactable>
   );
 }
 
@@ -1849,8 +1894,13 @@ function RecordCabinet({ theme }: { theme: ThemeName }) {
 /** Reading lamp at the door end of the couch, lit a little warmer after dark. */
 function FloorLamp({ theme }: { theme: ThemeName }) {
   const t = themes[theme];
+  const on = useContext(LampsCtx).floor;
   return (
-    <group position={[ROOM_X - 0.26, 0, COUCH_Z + 1.3]}>
+    <Interactable id="floorlamp" position={[ROOM_X - 0.26, 0, COUCH_Z + 1.3]}>
+      <HitProxy size={[0.42, 1.7, 0.42]} position={[0, 0.85, 0]} />
+      <group position={[0, 1.75, 0]}>
+        <ClickHint accent="#e8c46a" theme={theme} />
+      </group>
       <mesh position={[0, 0.015, 0]}>
         <cylinderGeometry args={[0.15, 0.17, 0.03, 24]} />
         <meshStandardMaterial color={t.trim} roughness={0.5} metalness={0.4} />
@@ -1864,13 +1914,19 @@ function FloorLamp({ theme }: { theme: ThemeName }) {
         <meshStandardMaterial
           color={t.paper}
           emissive={t.lamp}
-          emissiveIntensity={theme === "dark" ? 0.9 : 0.12}
+          emissiveIntensity={!on ? 0 : theme === "dark" ? 0.9 : 0.12}
           roughness={0.9}
           side={THREE.DoubleSide}
         />
       </mesh>
-      <pointLight position={[0, 1.45, 0]} distance={4.5} decay={1.6} intensity={2.8 * t.practical} color={t.lamp} />
-    </group>
+      <pointLight
+        position={[0, 1.45, 0]}
+        distance={4.5}
+        decay={1.6}
+        intensity={on ? 2.8 * t.practical : 0}
+        color={t.lamp}
+      />
+    </Interactable>
   );
 }
 
@@ -1882,6 +1938,7 @@ function Desk({ theme }: { theme: ThemeName }) {
   const lamp = useRef<THREE.PointLight>(null);
   const bulb = useRef<THREE.MeshBasicMaterial>(null);
   const quality = useContext(QualityCtx);
+  const lampOn = useContext(LampsCtx).desk;
   const here = useMemo(() => new THREE.Vector3(DESK.x, 1, DESK.z), []);
   const desk = useModel("desk", {
     swatches: { [DESK_SWATCH.body]: t.beam, [DESK_SWATCH.metal]: t.trim },
@@ -1912,8 +1969,9 @@ function Desk({ theme }: { theme: ThemeName }) {
     // the desk lamp warms up as you come over to it
     const near = THREE.MathUtils.clamp((4.2 - state.camera.position.distanceTo(here)) / 2.4, 0, 1);
     const on = t.practical;
-    if (lamp.current) lamp.current.intensity = 0.3 + on * 1.4 + near * 2.3;
-    if (bulbMaterial) bulbMaterial.emissiveIntensity = 0.15 + on * 0.6 + near * 1.2;
+    const lit = lampOn ? 1 : 0;
+    if (lamp.current) lamp.current.intensity = lit * (0.3 + on * 1.4 + near * 2.3);
+    if (bulbMaterial) bulbMaterial.emissiveIntensity = lit * (0.15 + on * 0.6 + near * 1.2);
   });
 
   return (
@@ -1930,8 +1988,12 @@ function Desk({ theme }: { theme: ThemeName }) {
 
       {/* desk lamp */}
       {/* at the right-hand end, clear of the window jamb (x 0.61..0.73) */}
-      <group position={[0.8, DESK.top, -0.17]} rotation={[0, -0.6, 0]}>
+      <Interactable id="desklamp" position={[0.8, DESK.top, -0.17]} rotation={-0.6}>
         <primitive object={deskLamp} scale={LAMP_SCALE} position={[0.008, 0, -0.004]} />
+        <HitProxy size={[0.24, 0.44, 0.24]} position={[0, 0.22, 0]} />
+        <group position={[0, 0.46, 0]}>
+          <ClickHint accent="#e8c46a" theme={theme} />
+        </group>
         {quality === "desktop" && (
           <pointLight
             ref={lamp}
@@ -1942,7 +2004,7 @@ function Desk({ theme }: { theme: ThemeName }) {
             color={t.lamp}
           />
         )}
-      </group>
+      </Interactable>
 
       {/* chair, pushed back and turned as if someone just got up */}
       <group position={[0, 0, 0.72]} rotation={[0, Math.PI - 0.28, 0]}>
@@ -2355,7 +2417,7 @@ const LID_TILT = -0.28;
 const SCREEN_LOCAL = new THREE.Vector3(0, 0.105, 0.0075);
 
 /** Where the camera sits when you are nose-to-screen at the laptop. */
-export function laptopViewpoint(item: ExploreItem) {
+export function laptopViewpoint(item: ExploreItem, distance = 0.3) {
   const ry = item.rotation ?? 0;
   const screen = SCREEN_LOCAL.clone()
     .applyAxisAngle(new THREE.Vector3(1, 0, 0), LID_TILT)
@@ -2363,7 +2425,7 @@ export function laptopViewpoint(item: ExploreItem) {
     .applyAxisAngle(new THREE.Vector3(0, 1, 0), ry)
     .add(new THREE.Vector3(...item.position));
   const forward = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
-  const eye = screen.clone().addScaledVector(forward, 0.3);
+  const eye = screen.clone().addScaledVector(forward, distance);
   return {
     pos: new THREE.Vector2(eye.x, eye.z),
     y: screen.y + 0.01,
@@ -2919,7 +2981,24 @@ export type PlayerHandle = {
   deselectNote: MutableRefObject<(() => void) | null>;
   /** removes the selected sticky note */
   deleteNote: MutableRefObject<(() => void) | null>;
+  /** sits down on the sofa, facing into the room */
+  sitOnSofa: MutableRefObject<(() => void) | null>;
+  /** pulls up the chair at the laptop, then calls back (the terminal opens then) */
+  sitAtLaptop: MutableRefObject<((done: () => void) => void) | null>;
+  /** gets up from wherever the player is sitting; a no-op when standing */
+  standUp: MutableRefObject<(() => void) | null>;
 };
+
+export type Seat = "sofa" | "desk";
+
+/*
+ * Sitting on the sofa: over the middle cushion, eyes at a seated 1.1m, facing
+ * into the room (yaw pi/2 looks down -x). Getting up steps you off it.
+ */
+const SOFA_SEAT: Pose = { pos: new THREE.Vector2(COUCH.x - 0.08, COUCH.z), y: 1.1, yaw: Math.PI / 2, pitch: -0.06 };
+const SOFA_STAND = new THREE.Vector2(COUCH.x - 1.15, COUCH.z);
+/** at the laptop: further back than the exit shot, so the screen sits in view */
+const DESK_SEAT_DISTANCE = 0.85;
 
 type Pose = { pos: THREE.Vector2; y: number; yaw: number; pitch: number };
 
@@ -2941,12 +3020,14 @@ function Player({
   onMove,
   onDrawStart,
   onNoteSelect,
+  onSeatChange,
 }: {
   handle: PlayerHandle;
   onSelect: (id: string) => void;
   onMove: () => void;
   onDrawStart: () => void;
   onNoteSelect: (text: string | null) => void;
+  onSeatChange: (seat: Seat | null) => void;
 }) {
   const { camera, gl } = useThree();
   const ctx = useContext(SceneCtx)!;
@@ -2979,6 +3060,19 @@ function Player({
   const boardPan = useRef(new THREE.Vector2());
   /** the docked camera's current distance from the board, for pan speed */
   const boardDistance = useRef(1);
+  /** sitting down: where, at what eye height, and where getting up steps to */
+  const seat = useRef<{ kind: Seat; y: number; standTo: THREE.Vector2 } | null>(null);
+  const seatChange = useRef(onSeatChange);
+  seatChange.current = onSeatChange;
+
+  const standUp = () => {
+    const s = seat.current;
+    if (!s) return;
+    seat.current = null;
+    // eye height eases back up in the frame loop as you step off
+    clampTarget(target.current.copy(s.standTo));
+    seatChange.current(null);
+  };
 
   const clampTarget = (v: THREE.Vector2) => {
     v.x = THREE.MathUtils.clamp(v.x, -ROOM_X + 0.55, ROOM_X - 0.55);
@@ -3003,7 +3097,46 @@ function Player({
      */
     camera.rotation.set(0, 0, 0);
     camera.rotation.order = "YXZ";
+    const here = (): Pose => ({
+      pos: pos.current.clone(),
+      y: eyeY.current,
+      yaw: yaw.current,
+      pitch: pitch.current,
+    });
+    const sit = (kind: Seat, to: Pose, standTo: THREE.Vector2, done?: () => void) => {
+      if (cinematic.current) return;
+      cinematic.current = {
+        from: here(),
+        to,
+        startedAt: now(),
+        duration: still ? 0.001 : 0.9,
+        release: true,
+        onDone: () => {
+          seat.current = { kind, y: to.y, standTo };
+          eyeY.current = to.y;
+          seatChange.current(kind);
+          done?.();
+        },
+      };
+    };
+    handle.sitOnSofa.current = () => sit("sofa", SOFA_SEAT, SOFA_STAND);
+    handle.sitAtLaptop.current = (done) => {
+      if (!laptop) {
+        done();
+        return;
+      }
+      // sat in the chair: back from the screen, a little above it, looking down at it
+      const screen = laptopViewpoint(laptop, DESK_SEAT_DISTANCE);
+      const pose: Pose = { ...screen, y: screen.y + 0.3, pitch: -0.42 };
+      // getting up from the desk pushes the chair back a step
+      const standTo = new THREE.Vector2(laptop.position[0], laptop.position[2] + 1.15);
+      sit("desk", pose, standTo, done);
+    };
+    handle.standUp.current = standUp;
+
     handle.recentre.current = () => {
+      if (seat.current) seatChange.current(null);
+      seat.current = null;
       pos.current.copy(START);
       target.current.copy(START);
       yaw.current = 0;
@@ -3015,13 +3148,9 @@ function Player({
         done();
         return;
       }
+      seat.current = null;
       cinematic.current = {
-        from: {
-          pos: pos.current.clone(),
-          y: EYE_HEIGHT,
-          yaw: yaw.current,
-          pitch: pitch.current,
-        },
+        from: here(),
         to: laptopViewpoint(laptop),
         startedAt: now(),
         duration: 0.85,
@@ -3030,13 +3159,8 @@ function Player({
       };
     };
     handle.standAtBoard.current = (done, bandPx = 0) => {
-      const here: Pose = {
-        pos: pos.current.clone(),
-        y: EYE_HEIGHT,
-        yaw: yaw.current,
-        pitch: pitch.current,
-      };
-      preDrawPose.current = here;
+      const from = here();
+      preDrawPose.current = from;
       ctx.current.boardDocked = true;
       boardZoom.current = 1;
       boardPan.current.set(0, 0);
@@ -3045,7 +3169,7 @@ function Player({
         reservedForUi(gl.domElement.clientHeight, bandPx),
       );
       cinematic.current = {
-        from: here,
+        from,
         to: boardPose.current,
         startedAt: now(),
         duration: still ? 0.001 : 0.9,
@@ -3117,7 +3241,12 @@ function Player({
       handle.setNoteText.current = null;
       handle.deselectNote.current = null;
       handle.deleteNote.current = null;
+      handle.sitOnSofa.current = null;
+      handle.sitAtLaptop.current = null;
+      handle.standUp.current = null;
     };
+    // standUp and clampTarget only touch refs, so the first render's copies are good for good
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [camera, ctx, gl, handle, laptop, still]);
 
   // Arriving in the room is standing up from that same laptop.
@@ -3314,6 +3443,10 @@ function Player({
       );
       raycaster.setFromCamera(scratch, camera);
 
+      // any tap gets you up first; tapping the sofa you are sat on just gets you up
+      const wasOn = seat.current?.kind ?? null;
+      standUp();
+
       const registry = ctx.current.registry;
       const hits = raycaster.intersectObjects(Array.from(registry.keys()), true);
       if (hits.length > 0) {
@@ -3321,6 +3454,7 @@ function Player({
         while (node && !registry.has(node)) node = node.parent;
         if (node) {
           const id = registry.get(node)!;
+          if (id === "sofa" && wasOn === "sofa") return;
           // walk up to a comfortable viewing distance, then open the panel
           const objectPos = new THREE.Vector3();
           node.getWorldPosition(objectPos);
@@ -3346,7 +3480,14 @@ function Player({
       }
     };
 
-    const onKeyDown = (e: KeyboardEvent) => keys.current.add(e.key.toLowerCase());
+    // letters typed into a field (the laptop terminal, a sticky note) are not walking
+    const typing = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!typing(e)) keys.current.add(e.key.toLowerCase());
+    };
     const onKeyUp = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
 
     el.addEventListener("pointerdown", onDown);
@@ -3440,6 +3581,17 @@ function Player({
 
     let moving = false;
 
+    // sat down: you can look around, and walking in any direction gets you up
+    const sat = seat.current;
+    if (sat && (forward || back || left || right)) standUp();
+    if (seat.current) {
+      eyeY.current = sat!.y;
+      state.camera.position.set(pos.current.x, eyeY.current, pos.current.y);
+      state.camera.rotation.y = yaw.current;
+      state.camera.rotation.x = pitch.current;
+      return;
+    }
+
     if (forward || back || left || right) {
       const sin = Math.sin(yaw.current);
       const cos = Math.cos(yaw.current);
@@ -3464,8 +3616,10 @@ function Player({
       }
     }
 
+    // back up to standing height, after sitting down or leaving the board
+    eyeY.current = still ? EYE_HEIGHT : THREE.MathUtils.damp(eyeY.current, EYE_HEIGHT, 5, step);
     const bob = moving && !still ? Math.sin(state.clock.elapsedTime * 9) * 0.022 : 0;
-    state.camera.position.set(pos.current.x, EYE_HEIGHT + bob, pos.current.y);
+    state.camera.position.set(pos.current.x, eyeY.current + bob, pos.current.y);
     state.camera.rotation.y = yaw.current;
     state.camera.rotation.x = pitch.current;
   });
@@ -3480,8 +3634,10 @@ export function ExploreScene({
   onMove,
   onDrawStart,
   onNoteSelect,
+  onSeatChange,
   quality,
   weather,
+  lamps,
 }: {
   theme: ThemeName;
   handle: PlayerHandle;
@@ -3489,8 +3645,10 @@ export function ExploreScene({
   onMove: () => void;
   onDrawStart: () => void;
   onNoteSelect: (text: string | null) => void;
+  onSeatChange: (seat: Seat | null) => void;
   quality: Quality;
   weather: Weather | null;
+  lamps: Lamps;
 }) {
   const refs = useRef<SceneRefs>({
     registry: new Map(),
@@ -3513,6 +3671,7 @@ export function ExploreScene({
   return (
     <SceneCtx.Provider value={refs}>
       <WeatherCtx.Provider value={weather}>
+      <LampsCtx.Provider value={lamps}>
       <QualityCtx.Provider value={quality}>
         <Canvas
           dpr={quality === "mobile" ? [1, 1.25] : [1, 1.75]}
@@ -3563,9 +3722,11 @@ export function ExploreScene({
             onMove={onMove}
             onDrawStart={onDrawStart}
             onNoteSelect={onNoteSelect}
+            onSeatChange={onSeatChange}
           />
         </Canvas>
       </QualityCtx.Provider>
+      </LampsCtx.Provider>
       </WeatherCtx.Provider>
     </SceneCtx.Provider>
   );
