@@ -50,8 +50,9 @@ function ExternalLinks({ project }: { project: Project }) {
 }
 
 function ProjectCard({ project, onTry }: { project: Project; onTry?: () => void }) {
+  // the slug as id, so other pages can link straight to a project (/#lough-neagh-phosphorus-pipeline)
   return (
-    <article className="flex flex-col overflow-hidden rounded-tile bg-surface">
+    <article id={project.slug} className="flex flex-col overflow-hidden rounded-tile bg-surface">
       {/* the stills are 16:9 captures, so the frame is too: shown whole, never cropped or stretched */}
       <div className="relative aspect-video shrink-0 overflow-hidden bg-page">
         {project.preview && (

@@ -84,9 +84,21 @@ export function Nav() {
     <header
       className={[
         "sticky top-0 z-50 h-[var(--nav-h)] border-b transition-colors duration-300",
-        scrolled ? "border-divider/80 bg-page/85 backdrop-blur-xl" : "border-transparent bg-transparent",
+        scrolled ? "border-divider/80" : "border-transparent",
       ].join(" ")}
     >
+      {/*
+        The frosted backdrop lives on its own layer: backdrop-filter on the
+        header itself would make it the containing block for the phone menu
+        below (position: fixed), shrinking the menu to the bar's height.
+      */}
+      <div
+        aria-hidden
+        className={[
+          "absolute inset-0 -z-10 transition-colors duration-300",
+          scrolled ? "bg-page/85 backdrop-blur-xl" : "bg-transparent",
+        ].join(" ")}
+      />
       <div className="mx-auto flex h-full w-full max-w-site items-center justify-between px-4 sm:px-6 lg:px-16">
         <a href="/" aria-label={siteData.identity.name} className="-my-2 grid items-center py-2 text-ink">
           <Mark
