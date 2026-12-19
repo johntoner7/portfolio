@@ -26,6 +26,7 @@ import { PhotoScrapbook } from "@/components/photos/PhotoScrapbook";
 import { ColourWheel } from "@/components/explore/ColourWheel";
 // types only: the scene itself is lazy-loaded below
 import type { Lamps, PlayerHandle, Seat } from "@/components/explore/ExploreScene";
+import type { BallEvent } from "@/components/explore/footballPhysics";
 import { LaptopTerminal } from "@/components/explore/LaptopTerminal";
 import {
   BOARD_INKS,
@@ -122,6 +123,17 @@ const sendField: React.CSSProperties = {
   WebkitUserSelect: "text",
 };
 
+/** the football's little challenges, ticked off as they happen */
+const NO_GOALS = { switch: false, ceiling: false, sofa: false, books: 0, booksTotal: 5 };
+const BEST_KEY = "explore-keepy-uppies-best";
+const readBest = () => {
+  try {
+    return Number(window.localStorage.getItem(BEST_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+};
+
 export function Explore() {
   const theme = useThemeMode();
   const isMobile = useIsMobile();
@@ -176,6 +188,11 @@ export function Explore() {
   const [seated, setSeated] = useState<Seat | null>(null);
   // the laptop, opened as a terminal
   const [terminalOpen, setTerminalOpen] = useState(false);
+  // the football, off its shelf and being kicked about
+  const [football, setFootball] = useState(false);
+  const [keepyUps, setKeepyUps] = useState({ streak: 0, best: readBest() });
+  const [ballGoals, setBallGoals] = useState(NO_GOALS);
+  const [hasKicked, setHasKicked] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [arriving, setArriving] = useState(true);
   // the controls stay out of the way until the stand-up move has finished
@@ -454,6 +471,53 @@ export function Explore() {
     },
     [flickLights],
   );
+
+  // the switch the ball hits is the one on the wall, so it needs today's theme, not the first render's
+  const flickRef = useRef(flickLights);
+  flickRef.current = flickLights;
+
+  const startFootball = useCallback(() => {
+    setSelectedId(null);
+    setHintVisible(false);
+    setBallGoals(NO_GOALS);
+    setKeepyUps((current) => ({ ...current, streak: 0 }));
+    setFootball(true);
+  }, []);
+
+  const handleBall = useCallback((event: BallEvent) => {
+    switch (event.type) {
+      case "kick":
+        setHasKicked(true);
+        setKeepyUps((current) => {
+          const best = Math.max(current.best, event.streak);
+          if (best > current.best) {
+            try {
+              window.localStorage.setItem(BEST_KEY, String(best));
+            } catch {
+              // private browsing: the best just doesn't outlive the visit
+            }
+          }
+          return { streak: event.streak, best };
+        });
+        break;
+      case "floor":
+        setKeepyUps((current) => ({ ...current, streak: 0 }));
+        break;
+      case "switch":
+        flickRef.current();
+        setBallGoals((current) => ({ ...current, switch: true }));
+        break;
+      case "ceiling":
+        setBallGoals((current) => (current.ceiling ? current : { ...current, ceiling: true }));
+        break;
+      case "sofa":
+        setBallGoals((current) => (current.sofa ? current : { ...current, sofa: true }));
+        break;
+      case "books":
+        setBallGoals((current) => ({ ...current, books: event.knocked, booksTotal: event.total }));
+        break;
+    }
+  }, []);
 
   const closeTerminal = useCallback(() => {
     setTerminalOpen(false);
@@ -767,6 +831,8 @@ export function Explore() {
           quality={isMobile ? "mobile" : "desktop"}
           weather={weather}
           lamps={lamps}
+          football={football}
+          onBall={handleBall}
         />
       </Suspense>
 
@@ -1434,6 +1500,104 @@ export function Explore() {
         </button>
       )}
 
+      {football && !overlaysHidden && (
+        <div
+          role="region"
+          aria-label="Football"
+          style={{
+            position: "absolute",
+            top: "calc(68px + env(safe-area-inset-top))",
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 30,
+            width: "min(300px, calc(100vw - 24px))",
+            padding: "12px 14px",
+            borderRadius: 14,
+            border: "1px solid rgb(var(--color-divider))",
+            background: "rgb(var(--color-surface) / 0.9)",
+            backdropFilter: "blur(10px)",
+            boxShadow: "0 10px 30px rgba(0,0,0,0.22)",
+            color: "rgb(var(--color-ink))",
+            fontSize: 13,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+            <span>
+              Keepy-uppies <strong style={{ fontSize: 18, fontVariantNumeric: "tabular-nums" }}>{keepyUps.streak}</strong>
+            </span>
+            <span style={{ color: "rgb(var(--color-muted))", fontSize: 12 }}>Best {keepyUps.best}</span>
+          </div>
+          {!hasKicked && (
+            <p style={{ margin: "6px 0 0", color: "rgb(var(--color-muted))", fontSize: 12, lineHeight: 1.45 }}>
+              {isTouch ? "Tap" : "Click"} the ball to kick it, and again while it's in the air to keep it up. Walk
+              into it to dribble.
+            </p>
+          )}
+          <ul style={{ listStyle: "none", margin: "10px 0 0", padding: 0, display: "grid", gap: 4, fontSize: 12 }}>
+            {[
+              { done: ballGoals.switch, label: "Hit the light switch" },
+              { done: ballGoals.ceiling, label: "Bounce it off the ceiling" },
+              { done: ballGoals.sofa, label: "Land it on the sofa" },
+              {
+                done: ballGoals.books >= ballGoals.booksTotal,
+                label: `Hit the books ${ballGoals.books}/${ballGoals.booksTotal}`,
+              },
+            ].map((goal) => (
+              <li
+                key={goal.label}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  color: goal.done ? "rgb(var(--color-ink))" : "rgb(var(--color-muted))",
+                }}
+              >
+                <span
+                  aria-hidden
+                  style={{
+                    display: "grid",
+                    placeItems: "center",
+                    width: 15,
+                    height: 15,
+                    borderRadius: 999,
+                    border: `1px solid ${goal.done ? "rgb(var(--color-ocean))" : "rgb(var(--color-divider))"}`,
+                    background: goal.done ? "rgb(var(--color-ocean))" : "transparent",
+                    color: "rgb(var(--color-surface))",
+                    fontSize: 10,
+                    lineHeight: 1,
+                  }}
+                >
+                  {goal.done ? "✓" : ""}
+                </span>
+                <span>
+                  <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
+                    {goal.done ? "Done: " : "To do: "}
+                  </span>
+                  {goal.label}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={() => setFootball(false)}
+            style={{
+              marginTop: 10,
+              minHeight: 32,
+              padding: "0 12px",
+              borderRadius: 999,
+              border: "1px solid rgb(var(--color-divider))",
+              background: "transparent",
+              color: "rgb(var(--color-ink))",
+              fontSize: 12,
+              cursor: "pointer",
+            }}
+          >
+            Put it back on the shelf
+          </button>
+        </div>
+      )}
+
       <LaptopTerminal
         open={terminalOpen}
         onClose={closeTerminal}
@@ -1442,7 +1606,7 @@ export function Explore() {
         onSit={sitFromTerminal}
       />
 
-      <ExplorePanel item={selected} onClose={() => setSelectedId(null)} />
+      <ExplorePanel item={selected} onClose={() => setSelectedId(null)} onPlay={startFootball} />
       <ExploreCredits open={creditsOpen} onClose={() => setCreditsOpen(false)} />
     </div>
 

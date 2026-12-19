@@ -26,7 +26,16 @@ function SectionLabel({ children }: { children: ReactNode }) {
   );
 }
 
-export function ExplorePanel({ item, onClose }: { item: ExploreItem | null; onClose: () => void }) {
+export function ExplorePanel({
+  item,
+  onClose,
+  onPlay,
+}: {
+  item: ExploreItem | null;
+  onClose: () => void;
+  /** takes the football off the shelf to kick about; only offered on the football */
+  onPlay?: () => void;
+}) {
   const [openChip, setOpenChip] = useState<string | null>(null);
   /*
    * The panel slides out rather than vanishing, so it has to keep rendering
@@ -242,6 +251,30 @@ export function ExplorePanel({ item, onClose }: { item: ExploreItem | null; onCl
               >
                 {shown.hook}
               </p>
+            )}
+
+            {shown?.form === "football" && onPlay && (
+              <button
+                type="button"
+                onClick={onPlay}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                  marginTop: 14,
+                  minHeight: 40,
+                  padding: "0 16px",
+                  borderRadius: 999,
+                  border: `1px solid ${accent}`,
+                  background: `${accent}1f`,
+                  color: "rgb(var(--color-ink))",
+                  fontSize: 14,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Kick the ball about
+              </button>
             )}
 
             {shown?.feature && (

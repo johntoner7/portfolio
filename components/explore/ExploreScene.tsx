@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   type MutableRefObject,
+  type RefObject,
   type ReactNode,
 } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -28,6 +29,16 @@ import { exploreItems, type ExploreItem } from "./exploreItems";
 import { getCloudinaryUrl } from "@/utils/cloudinary";
 import { photosByRecency, type Photo } from "./photoSelection";
 import { coverAt300, lifeSnapshot, wordOfTheDay } from "@/lib/lifeSnapshot";
+import {
+  BALL_RADIUS,
+  buildPitch,
+  isKnocked,
+  restoreBook,
+  syncBook,
+  type BallEvent,
+  type Pitch,
+  type SolidKind,
+} from "./footballPhysics";
 import {
   BOARD,
   COUCH_Z,
@@ -247,6 +258,14 @@ type SceneRefs = {
   whiteboardTool: BoardTool;
   /** standing at the board drawing, when its arrow would sit on the drawing */
   boardDocked: boolean;
+  /** furniture the football bounces off, each with how to turn it into colliders */
+  solids: Map<THREE.Object3D, SolidKind>;
+  /** where the ball is while it's in play, or null when it's on the shelf */
+  ballAt: THREE.Vector3 | null;
+  /** kicks the ball from where the tap struck it, along the tap's ray */
+  kickBall: ((point: THREE.Vector3, direction: THREE.Vector3) => void) | null;
+  /** how hard the ceiling light is swinging after the ball hit it, in radians */
+  lampSwing: number;
 };
 
 
@@ -329,6 +348,20 @@ function Interactable({
       {children}
     </group>
   );
+}
+
+/** Registers a piece of furniture for the football to bounce off (see footballPhysics). */
+function useSolid(target: THREE.Object3D | RefObject<THREE.Object3D | null>, kind: SolidKind) {
+  const ctx = useContext(SceneCtx)!;
+  useEffect(() => {
+    const object = target instanceof THREE.Object3D ? target : target.current;
+    if (!object) return;
+    const solids = ctx.current.solids;
+    solids.set(object, kind);
+    return () => {
+      solids.delete(object);
+    };
+  }, [ctx, target, kind]);
 }
 
 /**
@@ -437,9 +470,16 @@ function Lamp({ theme }: { theme: ThemeName }) {
     return found as THREE.MeshStandardMaterial | null;
   }, [fixture, t.lamp]);
 
-  useFrame((state) => {
+  const ctx = useContext(SceneCtx)!;
+
+  useFrame((state, delta) => {
     const time = state.clock.elapsedTime;
-    if (group.current && !still) group.current.rotation.z = Math.sin(time * 0.35) * 0.008;
+    // a hit from the football sets it swinging, which dies away over a few seconds
+    const swing = (ctx.current.lampSwing *= Math.exp(-0.9 * Math.min(delta, 0.05)));
+    if (group.current) {
+      group.current.rotation.z = (still ? 0 : Math.sin(time * 0.35) * 0.008) + swing * Math.sin(time * 3.1);
+      group.current.rotation.x = swing * 0.6 * Math.cos(time * 3.1);
+    }
     const flicker = 0.96 + Math.sin(time * 1.2) * 0.04;
     if (light.current) light.current.intensity = t.lampIntensity * flicker;
     if (bulbMaterial) bulbMaterial.emissiveIntensity = t.lampGlow * flicker;
@@ -1754,6 +1794,8 @@ function Plant({
     materials: { Black: t.trim, Brown: "#3a2d1e", Plant_Green: t.leaf },
   });
 
+  useSolid(model, "pot");
+
   return (
     <group position={position} scale={scale} rotation={[0, rotation, 0]}>
       <primitive object={model} scale={PLANT_SCALE} position={PLANT_OFFSET} />
@@ -1851,6 +1893,7 @@ function Lounge({ theme }: { theme: ThemeName }) {
   // the sofa keeps its colour with the lights on, like the rest of the room
   const colours = sofa.dark;
   const couch = useModel("couch", { materials: { DarkRed: colours.body, Red: colours.seat } });
+  useSolid(couch, "sofa");
 
   return (
     // click it to sit down on it
@@ -1877,8 +1920,10 @@ const RECORD_CABINET_Z = ROOM_Z - WALL_GAP - RECORD_CABINET.d / 2;
 
 function RecordCabinet({ theme }: { theme: ThemeName }) {
   const t = themes[theme];
+  const cabinet = useRef<THREE.Group>(null);
+  useSolid(cabinet, "box");
   return (
-    <group position={[RECORD_CABINET.x, 0, RECORD_CABINET_Z]} rotation={[0, Math.PI, 0]}>
+    <group ref={cabinet} position={[RECORD_CABINET.x, 0, RECORD_CABINET_Z]} rotation={[0, Math.PI, 0]}>
       <Cabinet
         size={[RECORD_CABINET.length, RECORD_CABINET.h, RECORD_CABINET.d]}
         top={t.beam}
@@ -1895,8 +1940,11 @@ function RecordCabinet({ theme }: { theme: ThemeName }) {
 function FloorLamp({ theme }: { theme: ThemeName }) {
   const t = themes[theme];
   const on = useContext(LampsCtx).floor;
+  const stand = useRef<THREE.Group>(null);
+  useSolid(stand, "box");
   return (
     <Interactable id="floorlamp" position={[ROOM_X - 0.26, 0, COUCH_Z + 1.3]}>
+      <group ref={stand}>
       <HitProxy size={[0.42, 1.7, 0.42]} position={[0, 0.85, 0]} />
       <group position={[0, 1.75, 0]}>
         <ClickHint accent="#e8c46a" theme={theme} />
@@ -1919,6 +1967,7 @@ function FloorLamp({ theme }: { theme: ThemeName }) {
           side={THREE.DoubleSide}
         />
       </mesh>
+      </group>
       <pointLight
         position={[0, 1.45, 0]}
         distance={4.5}
@@ -1948,6 +1997,9 @@ function Desk({ theme }: { theme: ThemeName }) {
   const deskLamp = useModel("desklamp", {
     materials: { "455A64": t.trim, FFFFFF: t.paper, FFEB3B: t.lamp },
   });
+  useSolid(desk, "box");
+  useSolid(chair, "chair");
+  useSolid(deskLamp, "box");
 
   // the lamp's bulb material still has to react to the player, so find it once
   const bulbMaterial = useMemo(() => {
@@ -2025,6 +2077,14 @@ function Bookshelf({ theme }: { theme: ThemeName }) {
   const booksC = useModel("books");
   const booksD = useModel("books");
   const booksE = useModel("books");
+  useSolid(unitA, "shelf");
+  useSolid(unitB, "shelf");
+  // each stack can be knocked off its shelf by the football
+  useSolid(booksA, "books");
+  useSolid(booksB, "books");
+  useSolid(booksC, "books");
+  useSolid(booksD, "books");
+  useSolid(booksE, "books");
 
   // [model, local x, shelf index] — a stack on some shelves, not all, kept
   // clear of the football (unit A, shelf 1)
@@ -2732,6 +2792,203 @@ function Exhibit({ item, theme }: { item: ExploreItem; theme: ThemeName }) {
         </>
       )}
       <ClickHint accent={item.accent} theme={theme} />
+    </Interactable>
+  );
+}
+
+/* ------------------------------------------------------------ football ---- */
+
+/** where the ball sits on its shelf, which is also where it comes back to */
+const BALL_HOME = (() => {
+  const item = exploreItems.find((entry) => entry.form === "football");
+  return new THREE.Vector3(...(item?.position ?? [SHELF.x + 0.1, SHELF_TOPS[1] + BALL_RADIUS, SHELF.z]));
+})();
+/** the ceiling light's shade and rod, as the ball sees them */
+const LAMP_BOX = {
+  min: new THREE.Vector3(-0.18, 1.92, -0.18),
+  max: new THREE.Vector3(0.18, WALL_HEIGHT, 0.18),
+};
+/** how far away you can kick the ball from; tap it from further and you walk over to it */
+export const BALL_REACH = 2.4;
+
+/**
+ * The football, taken off the shelf and in play. The physics engine is only
+ * fetched now, the first time anyone plays; until it lands the ball simply
+ * sits where it was.
+ */
+function FootballGame({ onBall }: { onBall: (event: BallEvent) => void }) {
+  const ctx = useContext(SceneCtx)!;
+  const model = useModel("football");
+  const holder = useRef<THREE.Group>(null);
+  const pitch = useRef<Pitch | null>(null);
+  const emit = useRef(onBall);
+  emit.current = onBall;
+  const streak = useRef(0);
+  const restingFor = useRef(0);
+  const sofaScored = useRef(false);
+  const lastFeet = useMemo(() => new THREE.Vector3(), []);
+  const audio = useRef<AudioContext | null>(null);
+
+  // a soft, short thump for each kick and bounce, louder the harder it lands
+  const thud = (impact: number) => {
+    try {
+      const a = (audio.current ??= new AudioContext());
+      const t = a.currentTime;
+      const tone = a.createOscillator();
+      const gain = a.createGain();
+      tone.type = "sine";
+      tone.frequency.setValueAtTime(150, t);
+      tone.frequency.exponentialRampToValueAtTime(55, t + 0.12);
+      gain.gain.setValueAtTime(Math.min(0.3, impact * 0.05), t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      tone.connect(gain).connect(a.destination);
+      tone.start(t);
+      tone.stop(t + 0.18);
+    } catch {
+      // no audio is no loss
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    const refs = ctx.current;
+    import("cannon-es").then((C) => {
+      if (cancelled) return;
+      const built = buildPitch(C, refs.solids, {
+        shelfTops: SHELF_TOPS,
+        ball: BALL_HOME,
+        switchAt: new THREE.Vector3(SWITCH.x, SWITCH.y, SWITCH.z),
+        lamp: LAMP_BOX,
+      });
+      // nudged off the front of its shelf, so it rolls out into the room
+      built.ball.velocity.set(1.5, 0.6, 0);
+      let switchAt = 0;
+      built.ball.addEventListener("collide", (e: { body: unknown; contact: { getImpactVelocityAlongNormal(): number } }) => {
+        const impact = Math.abs(e.contact.getImpactVelocityAlongNormal());
+        if (e.body === built.switchPad) {
+          const t = now();
+          if (t - switchAt > 1) emit.current({ type: "switch" });
+          switchAt = t;
+          return;
+        }
+        if (impact > 0.6) thud(impact);
+        if (e.body === built.floor) {
+          if (streak.current > 0) emit.current({ type: "floor" });
+          streak.current = 0;
+        } else if (e.body === built.ceiling) {
+          emit.current({ type: "ceiling" });
+        } else if (e.body === built.lampShade) {
+          refs.lampSwing = Math.min(0.3, refs.lampSwing + impact * 0.05);
+        }
+      });
+      pitch.current = built;
+      refs.ballAt = BALL_HOME.clone();
+
+      refs.kickBall = (point, direction) => {
+        const ball = built.ball;
+        const centre = new THREE.Vector3(ball.position.x, ball.position.y, ball.position.z);
+        const offset = point.clone().sub(centre);
+        // struck low it lofts, struck high it skims along the floor
+        const height = THREE.MathUtils.clamp(offset.y / BALL_RADIUS, -1, 1);
+        const flat = new THREE.Vector3(direction.x, 0, direction.z);
+        if (flat.lengthSq() < 1e-4) flat.set(0, 0, -1);
+        flat.normalize();
+        const airborne = centre.y > BALL_RADIUS + 0.08;
+        let v: THREE.Vector3;
+        if (airborne) {
+          // a touch in the air pops it back up: keepy-uppies
+          v = flat.clone().multiplyScalar(0.5).setY(3.9);
+          streak.current += 1;
+        } else {
+          v = flat.clone().multiplyScalar(4.6 * (1 - 0.3 * Math.max(height, 0)));
+          v.y = 1.3 + Math.max(-height, 0) * 3.4;
+          streak.current = 1;
+        }
+        ball.wakeUp();
+        ball.velocity.set(v.x, v.y, v.z);
+        // spin from where it was struck, so an off-centre kick curls
+        const spin = offset.clone().cross(v).multiplyScalar(-18);
+        ball.angularVelocity.set(spin.x, spin.y, spin.z);
+        thud(3);
+        emit.current({ type: "kick", streak: streak.current });
+      };
+    });
+
+    return () => {
+      cancelled = true;
+      refs.kickBall = null;
+      refs.ballAt = null;
+      // everything knocked over goes back on its shelf with the ball
+      pitch.current?.books.forEach(restoreBook);
+      pitch.current = null;
+      audio.current?.close().catch(() => {});
+      audio.current = null;
+    };
+  }, [ctx]);
+
+  useFrame((state, delta) => {
+    const built = pitch.current;
+    if (!built) return;
+    const step = Math.min(delta, 0.05);
+
+    // walking into things pushes them: the player's feet, at floor level
+    const cam = state.camera.position;
+    const feet = built.feet;
+    feet.velocity.set((cam.x - lastFeet.x) / step, 0, (cam.z - lastFeet.z) / step);
+    feet.position.set(cam.x, cam.y > 1.3 ? 0.22 : -5, cam.z);
+    lastFeet.set(cam.x, 0, cam.z);
+
+    // small fixed steps, so a hard kick never skips through a shelf
+    built.world.step(1 / 120, step, 8);
+
+    const ball = built.ball;
+    const p = ball.position;
+    // lost somehow (through a seam, or a frame so long it tunnelled): put it back in the room
+    if (!Number.isFinite(p.x) || Math.abs(p.x) > ROOM_X || Math.abs(p.z) > ROOM_Z || p.y < -0.2 || p.y > WALL_HEIGHT) {
+      ball.position.set(0, 0.6, 0);
+      ball.velocity.set(0, 0, 0);
+    }
+    holder.current?.position.set(p.x, p.y, p.z);
+    holder.current?.quaternion.set(ball.quaternion.x, ball.quaternion.y, ball.quaternion.z, ball.quaternion.w);
+    ctx.current.ballAt?.set(p.x, p.y, p.z);
+
+    // brought to rest on the sofa's seat
+    const seat = built.seat;
+    const onSeat =
+      !!seat &&
+      p.x > seat.minX && p.x < seat.maxX && p.z > seat.minZ && p.z < seat.maxZ &&
+      p.y < seat.top + BALL_RADIUS + 0.1 && ball.velocity.length() < 0.4;
+    restingFor.current = onSeat ? restingFor.current + step : 0;
+    if (restingFor.current > 0.5 && !sofaScored.current) {
+      sofaScored.current = true;
+      emit.current({ type: "sofa" });
+    }
+    if (!onSeat && restingFor.current === 0) sofaScored.current = false;
+
+    let changed = false;
+    for (const book of built.books) {
+      if (book.body.sleepState !== 2 /* asleep */) syncBook(book);
+      if (!book.knocked && isKnocked(book)) {
+        book.knocked = true;
+        changed = true;
+      }
+    }
+    if (changed) {
+      emit.current({
+        type: "books",
+        knocked: built.books.filter((b) => b.knocked).length,
+        total: built.books.length,
+      });
+    }
+  });
+
+  return (
+    <Interactable id="playball" position={[0, 0, 0]}>
+      <group ref={holder} position={BALL_HOME.toArray()}>
+        <primitive object={model} scale={FOOTBALL_SCALE} />
+        {/* a little bigger than the ball, so a moving ball is still easy to hit */}
+        <HitProxy size={[0.3, 0.3, 0.3]} />
+      </group>
     </Interactable>
   );
 }
@@ -3455,6 +3712,18 @@ function Player({
         if (node) {
           const id = registry.get(node)!;
           if (id === "sofa" && wasOn === "sofa") return;
+          // the ball in play: kick it if it's in reach, otherwise go over to it
+          if (id === "playball") {
+            const at = ctx.current.ballAt;
+            if (!at) return;
+            if (at.distanceTo(camera.position) <= BALL_REACH) {
+              ctx.current.kickBall?.(hits[0].point, raycaster.ray.direction);
+            } else {
+              const back = new THREE.Vector2(pos.current.x - at.x, pos.current.y - at.z).normalize().multiplyScalar(0.8);
+              clampTarget(target.current.set(at.x + back.x, at.z + back.y));
+            }
+            return;
+          }
           // walk up to a comfortable viewing distance, then open the panel
           const objectPos = new THREE.Vector3();
           node.getWorldPosition(objectPos);
@@ -3638,6 +3907,8 @@ export function ExploreScene({
   quality,
   weather,
   lamps,
+  football,
+  onBall,
 }: {
   theme: ThemeName;
   handle: PlayerHandle;
@@ -3649,6 +3920,9 @@ export function ExploreScene({
   quality: Quality;
   weather: Weather | null;
   lamps: Lamps;
+  /** the football is off the shelf and in play */
+  football: boolean;
+  onBall: (event: BallEvent) => void;
 }) {
   const refs = useRef<SceneRefs>({
     registry: new Map(),
@@ -3664,6 +3938,10 @@ export function ExploreScene({
     whiteboardDeleteNote: null,
     whiteboardTool: { ...DEFAULT_TOOL },
     boardDocked: false,
+    solids: new Map(),
+    ballAt: null,
+    kickBall: null,
+    lampSwing: 0,
   });
   const t = themes[theme];
   const daylightFill = outsideDaylight(weather, theme) * (1 - (weather?.cloud ?? 0) * 0.3);
@@ -3712,9 +3990,19 @@ export function ExploreScene({
           <hemisphereLight args={[t.ceiling, t.wall, t.hemi + t.practical * daylightFill * 0.35]} />
 
           <Room theme={theme} />
-          {exploreItems.map((item) => (
-            <Exhibit key={item.id} item={item} theme={theme} />
-          ))}
+          {exploreItems
+            // while the ball is in play it is not on its shelf
+            .filter((item) => !(football && item.form === "football"))
+            .map((item) => (
+              <Exhibit key={item.id} item={item} theme={theme} />
+            ))}
+          {football && (
+            <ModelBoundary>
+              <Suspense fallback={null}>
+                <FootballGame onBall={onBall} />
+              </Suspense>
+            </ModelBoundary>
+          )}
 
           <Player
             handle={handle}
