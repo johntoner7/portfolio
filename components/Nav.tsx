@@ -29,7 +29,16 @@ function useTheme() {
   return [theme, apply] as const;
 }
 
-export function Nav() {
+type NavProps = {
+  /** this page has its own Work, About and Contact sections (as the homepage does) */
+  sectionsHere?: boolean;
+  /** sitting on a photo: white type and no bar, whatever the scroll position */
+  overPhoto?: boolean;
+  /** show the mark rather than the wordmark; by default, while the homepage's big name is in view */
+  mark?: boolean;
+};
+
+export function Nav({ sectionsHere, overPhoto = false, mark }: NavProps = {}) {
   const [theme, setTheme] = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -37,7 +46,8 @@ export function Nav() {
   const { pathname } = useLocation();
 
   // Section anchors only exist on the homepage; elsewhere they go back to it.
-  const resolve = (href: string) => (href.startsWith("#") && pathname !== "/" ? `/${href}` : href);
+  const local = sectionsHere ?? pathname === "/";
+  const resolve = (href: string) => (href.startsWith("#") && !local ? `/${href}` : href);
 
   useEffect(() => {
     const update = () => setScrolled(window.scrollY > 8);
@@ -79,26 +89,43 @@ export function Nav() {
   }, [pathname]);
 
   const close = () => setMenuOpen(false);
+  const showMark = mark ?? heroNameVisible;
+  const bar = scrolled && !overPhoto;
+  // the same nav on a photo: white in place of the theme's ink and muted greys
+  const ink = overPhoto ? "text-white" : "text-ink";
+  const linkTone = overPhoto ? "text-white/85 hover:text-white" : "text-muted hover:text-ink";
 
   return (
     <header
       className={[
         "sticky top-0 z-50 h-[var(--nav-h)] border-b transition-colors duration-300",
-        scrolled ? "border-divider/80 bg-page/85 backdrop-blur-xl" : "border-transparent bg-transparent",
+        bar ? "border-divider/80" : "border-transparent",
       ].join(" ")}
     >
+      {/*
+        The frosted backdrop lives on its own layer: backdrop-filter on the
+        header itself would make it the containing block for the phone menu
+        below (position: fixed), shrinking the menu to the bar's height.
+      */}
+      <div
+        aria-hidden
+        className={[
+          "absolute inset-0 -z-10 transition-colors duration-300",
+          bar ? "bg-page/85 backdrop-blur-xl" : "bg-transparent",
+        ].join(" ")}
+      />
       <div className="mx-auto flex h-full w-full max-w-site items-center justify-between px-4 sm:px-6 lg:px-16">
-        <a href="/" aria-label={siteData.identity.name} className="-my-2 grid items-center py-2 text-ink">
+        <a href="/" aria-label={siteData.identity.name} className={`-my-2 grid items-center py-2 transition-colors duration-300 ${ink}`}>
           <Mark
             className={[
               "col-start-1 row-start-1 h-8 w-8 motion-safe:transition-all motion-safe:duration-300",
-              heroNameVisible ? "opacity-100" : "pointer-events-none -translate-y-1 opacity-0",
+              showMark ? "opacity-100" : "pointer-events-none -translate-y-1 opacity-0",
             ].join(" ")}
           />
           <Wordmark
             className={[
               "col-start-1 row-start-1 h-[18px] w-auto motion-safe:transition-all motion-safe:duration-300 sm:h-5",
-              heroNameVisible ? "pointer-events-none translate-y-1 opacity-0" : "opacity-100",
+              showMark ? "pointer-events-none translate-y-1 opacity-0" : "opacity-100",
             ].join(" ")}
           />
         </a>
@@ -106,17 +133,17 @@ export function Nav() {
         {/* Desktop: this page's sections | other pages | theme */}
         <nav aria-label="Primary" className="hidden items-center gap-1 text-[15px] md:flex">
           {siteData.nav.sections.map((link) => (
-            <a key={link.href} href={resolve(link.href)} className="rounded-full px-3.5 py-2.5 text-muted transition-colors hover:text-ink">
+            <a key={link.href} href={resolve(link.href)} className={`rounded-full px-3.5 py-2.5 transition-colors ${linkTone}`}>
               {link.label}
             </a>
           ))}
-          <span aria-hidden className="mx-2 h-5 w-px bg-divider" />
+          <span aria-hidden className={`mx-2 h-5 w-px ${overPhoto ? "bg-white/40" : "bg-divider"}`} />
           {siteData.nav.places.map((link) => (
             <a
               key={link.href}
               href={link.href}
               aria-current={pathname === link.href ? "page" : undefined}
-              className="inline-flex items-center gap-1 rounded-full px-3.5 py-2.5 text-muted transition-colors hover:text-ink aria-[current=page]:text-ink"
+              className={`inline-flex items-center gap-1 rounded-full px-3.5 py-2.5 transition-colors aria-[current=page]:text-ink ${linkTone}`}
             >
               {link.label}
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
@@ -125,7 +152,7 @@ export function Nav() {
           <button
             type="button"
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            className="ml-2 inline-flex h-11 w-11 items-center justify-center rounded-full border border-divider text-muted transition-colors hover:border-ocean hover:text-ink"
+            className={`ml-2 inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors ${overPhoto ? "border-white/40 text-white/85 hover:border-white hover:text-white" : "border-divider text-muted hover:border-ocean hover:text-ink"}`}
             aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
           >
             {theme === "dark" ? <SunMedium className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
@@ -135,7 +162,7 @@ export function Nav() {
         <button
           type="button"
           onClick={() => setMenuOpen(true)}
-          className="-mr-2 inline-flex h-11 w-11 items-center justify-center text-ink md:hidden"
+          className={`-mr-2 inline-flex h-11 w-11 items-center justify-center transition-colors md:hidden ${ink}`}
           aria-label="Open menu"
           aria-expanded={menuOpen}
           aria-controls="mobile-menu"

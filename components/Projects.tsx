@@ -49,10 +49,16 @@ function ExternalLinks({ project }: { project: Project }) {
   );
 }
 
-function ProjectCard({ project, onTry }: { project: Project; onTry?: () => void }) {
+function ProjectCard({ project, onTry, preview = true }: { project: Project; onTry?: () => void; preview?: boolean }) {
   return (
-    <article className="flex flex-col overflow-hidden rounded-tile bg-surface">
+    <article id={project.slug} className="flex flex-col overflow-hidden rounded-tile bg-surface">
+      {!preview && (
+        <span className="px-5 pt-5 font-mono text-[10px] uppercase tracking-[0.14em] text-muted sm:text-[11px] lg:px-6 lg:pt-6">
+          {project.signal.category}
+        </span>
+      )}
       {/* the stills are 16:9 captures, so the frame is too: shown whole, never cropped or stretched */}
+      {preview && (
       <div className="relative aspect-video shrink-0 overflow-hidden bg-page">
         {project.preview && (
           <img src={project.preview.src} alt={project.preview.alt} loading="lazy" decoding="async" className="h-full w-full object-cover" />
@@ -61,14 +67,16 @@ function ProjectCard({ project, onTry }: { project: Project; onTry?: () => void 
           {project.signal.category}
         </span>
       </div>
+      )}
 
-      <div className="flex flex-1 flex-col gap-2.5 p-5 lg:p-6">
+      <div className={`flex flex-1 flex-col gap-2.5 p-5 lg:p-6 ${preview ? "" : "pt-3 lg:pt-3"}`}>
         <h3 className="font-display text-2xl text-ink">{project.title}</h3>
         <p className="font-mono text-sm">
           <span className="text-data">{project.signal.value}</span>
           <span className="text-muted"> {project.signal.label}</span>
         </p>
         <p className="text-[15px] leading-relaxed text-ink">{project.hook}</p>
+        {!preview && <p className="text-[15px] leading-relaxed text-muted">{project.description}</p>}
         <p className="text-[13px] leading-relaxed text-muted">{project.stack.join(" · ")}</p>
         <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-[15px]">
           {onTry && (
@@ -143,7 +151,12 @@ function DemoDialog({ project, onClose }: { project: Project | null; onClose: ()
   );
 }
 
-export function Projects() {
+/**
+ * `previews={false}`: for a page that has already shown each project's still
+ * (the hero lab's cards), so this section carries the detail instead: the
+ * longer description, the stack, the demo and the links.
+ */
+export function Projects({ previews = true }: { previews?: boolean } = {}) {
   const [demo, setDemo] = useState<Project | null>(null);
 
   return (
@@ -156,6 +169,7 @@ export function Projects() {
             key={project.slug}
             project={project}
             onTry={liveEmbeds[project.slug] ? () => setDemo(project) : undefined}
+            preview={previews}
           />
         ))}
       </div>

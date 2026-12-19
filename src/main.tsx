@@ -6,6 +6,7 @@ import { Analytics } from "@vercel/analytics/react";
 import { App } from "./App";
 import { Photos } from "@/pages/Photos";
 import { Explore } from "@/pages/Explore";
+import { HeroMorphLab } from "@/pages/HeroMorphLab";
 
 import "./index.css";
 
@@ -17,6 +18,8 @@ function AppRoutes() {
         <Route path="/" element={<App />} />
         <Route path="/photos" element={<Photos />} />
         <Route path="/explore" element={<Explore />} />
+        {/* prototype, not linked from the site */}
+        <Route path="/lab/hero-morph" element={<HeroMorphLab />} />
       </Routes>
     </div>
   );
