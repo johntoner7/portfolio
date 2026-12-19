@@ -34,12 +34,15 @@ export const BALL_RADIUS = 0.11;
 const BALL_MASS = 0.43;
 
 export type BallEvent =
-  | { type: "kick"; streak: number }
-  | { type: "floor" }
+  | { type: "kick" }
   | { type: "ceiling" }
   | { type: "switch" }
   | { type: "sofa" }
-  | { type: "books"; knocked: number; total: number };
+  | { type: "books"; knocked: number; total: number }
+  /** keepy-uppies: a touch, a tap before the ball had dropped into reach, and the run ending */
+  | { type: "keepy-touch"; count: number; perfect: boolean }
+  | { type: "keepy-early" }
+  | { type: "keepy-drop"; count: number };
 
 export type Book = {
   body: CannonModule.Body;
@@ -222,9 +225,9 @@ export function buildPitch(
     material: ballMat,
     shape: new C.Sphere(BALL_RADIUS),
     position: new C.Vec3(options.ball.x, options.ball.y, options.ball.z),
-    linearDamping: 0.15,
+    linearDamping: 0.06,
     // a little rolling resistance, so it comes to rest instead of creeping for ever
-    angularDamping: 0.55,
+    angularDamping: 0.4,
     allowSleep: false,
   });
   world.addBody(ball);

@@ -190,7 +190,11 @@ export function Explore() {
   const [terminalOpen, setTerminalOpen] = useState(false);
   // the football, off its shelf and being kicked about
   const [football, setFootball] = useState(false);
-  const [keepyUps, setKeepyUps] = useState({ streak: 0, best: readBest() });
+  // keepy-uppies mode: a run's count, the best ever, the last call ("Perfect", "Too early"), and whether it's over
+  const [keepy, setKeepy] = useState(false);
+  const [serve, setServe] = useState(0);
+  const [keepyRun, setKeepyRun] = useState({ count: 0, best: readBest(), over: false, touched: false });
+  const [keepyCall, setKeepyCall] = useState<{ text: string; at: number } | null>(null);
   const [ballGoals, setBallGoals] = useState(NO_GOALS);
   const [hasKicked, setHasKicked] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -480,28 +484,15 @@ export function Explore() {
     setSelectedId(null);
     setHintVisible(false);
     setBallGoals(NO_GOALS);
-    setKeepyUps((current) => ({ ...current, streak: 0 }));
     setFootball(true);
   }, []);
+
+  const call = (text: string) => setKeepyCall({ text, at: Date.now() });
 
   const handleBall = useCallback((event: BallEvent) => {
     switch (event.type) {
       case "kick":
         setHasKicked(true);
-        setKeepyUps((current) => {
-          const best = Math.max(current.best, event.streak);
-          if (best > current.best) {
-            try {
-              window.localStorage.setItem(BEST_KEY, String(best));
-            } catch {
-              // private browsing: the best just doesn't outlive the visit
-            }
-          }
-          return { streak: event.streak, best };
-        });
-        break;
-      case "floor":
-        setKeepyUps((current) => ({ ...current, streak: 0 }));
         break;
       case "switch":
         flickRef.current();
@@ -516,8 +507,60 @@ export function Explore() {
       case "books":
         setBallGoals((current) => ({ ...current, books: event.knocked, booksTotal: event.total }));
         break;
+      case "keepy-touch":
+        if (event.perfect) call("Perfect");
+        setKeepyRun((current) => ({ ...current, count: event.count, touched: true }));
+        break;
+      case "keepy-early":
+        call("Too early");
+        break;
+      case "keepy-drop":
+        setKeepyRun((current) => {
+          const best = Math.max(current.best, event.count);
+          if (best > current.best) {
+            try {
+              window.localStorage.setItem(BEST_KEY, String(best));
+            } catch {
+              // private browsing: the best just doesn't outlive the visit
+            }
+          }
+          return { ...current, count: event.count, best, over: true };
+        });
+        break;
     }
   }, []);
+
+  const startKeepy = useCallback(() => {
+    // Space is the touch: it must not land on the button that started the run and start it again
+    (document.activeElement as HTMLElement | null)?.blur();
+    standUp.current?.();
+    setKeepyCall(null);
+    setKeepyRun((current) => ({ ...current, count: 0, over: false, touched: false }));
+    setServe((n) => n + 1);
+    setKeepy(true);
+  }, []);
+
+  const stopKeepy = useCallback(() => {
+    setKeepy(false);
+    setKeepyCall(null);
+  }, []);
+
+  // the call fades after a moment
+  useEffect(() => {
+    if (!keepyCall) return;
+    const timer = window.setTimeout(() => setKeepyCall(null), 700);
+    return () => window.clearTimeout(timer);
+  }, [keepyCall]);
+
+  // Esc leaves keepy-uppies
+  useEffect(() => {
+    if (!keepy) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") stopKeepy();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [keepy, stopKeepy]);
 
   const closeTerminal = useCallback(() => {
     setTerminalOpen(false);
@@ -778,7 +821,7 @@ export function Explore() {
     </>
   );
 
-  const overlaysHidden = photosOpen || drawingOpen || terminalOpen;
+  const overlaysHidden = photosOpen || drawingOpen || terminalOpen || keepy;
   const overlayHits: React.CSSProperties["pointerEvents"] = overlaysHidden ? "none" : "auto";
 
   const setWalking = (value: boolean) => {
@@ -832,6 +875,8 @@ export function Explore() {
           weather={weather}
           lamps={lamps}
           football={football}
+          keepy={football && keepy}
+          serve={serve}
           onBall={handleBall}
         />
       </Suspense>
@@ -1521,15 +1566,10 @@ export function Explore() {
             fontSize: 13,
           }}
         >
-          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
-            <span>
-              Keepy-uppies <strong style={{ fontSize: 18, fontVariantNumeric: "tabular-nums" }}>{keepyUps.streak}</strong>
-            </span>
-            <span style={{ color: "rgb(var(--color-muted))", fontSize: 12 }}>Best {keepyUps.best}</span>
-          </div>
+          <strong style={{ fontSize: 14 }}>Football</strong>
           {!hasKicked && (
             <p style={{ margin: "6px 0 0", color: "rgb(var(--color-muted))", fontSize: 12, lineHeight: 1.45 }}>
-              {isTouch ? "Tap" : "Click"} the ball to kick it, and again while it's in the air to keep it up. Walk
+              Press and hold on the ball, then let go to kick it. The longer you hold, the harder the kick. Walk
               into it to dribble.
             </p>
           )}
@@ -1578,11 +1618,28 @@ export function Explore() {
               </li>
             ))}
           </ul>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
+          <button
+            type="button"
+            onClick={startKeepy}
+            style={{
+              minHeight: 32,
+              padding: "0 12px",
+              borderRadius: 999,
+              border: "1px solid rgb(var(--color-ocean))",
+              background: "rgb(var(--color-ocean))",
+              color: "rgb(var(--color-surface))",
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            Keepy-uppies{keepyRun.best > 0 ? ` (best ${keepyRun.best})` : ""}
+          </button>
           <button
             type="button"
             onClick={() => setFootball(false)}
             style={{
-              marginTop: 10,
               minHeight: 32,
               padding: "0 12px",
               borderRadius: 999,
@@ -1595,6 +1652,140 @@ export function Explore() {
           >
             Put it back on the shelf
           </button>
+          </div>
+        </div>
+      )}
+
+      {/*
+        Keepy-uppies: everything else is out of the way. The count sits big at
+        the top, the call ("Perfect", "Too early") flashes in the middle, and
+        the room itself is the board.
+      */}
+      {football && keepy && (
+        <div style={{ position: "absolute", inset: 0, zIndex: 30, pointerEvents: "none", color: "rgb(var(--color-ink))" }}>
+          <div
+            style={{
+              position: "absolute",
+              top: "calc(16px + env(safe-area-inset-top))",
+              left: 0,
+              right: 0,
+              textAlign: "center",
+              textShadow: "0 2px 14px rgba(0,0,0,0.45)",
+            }}
+          >
+            <div
+              aria-live="polite"
+              style={{ fontSize: 56, fontWeight: 700, lineHeight: 1, fontVariantNumeric: "tabular-nums", color: "#fffdf8" }}
+            >
+              {keepyRun.count}
+            </div>
+            <div style={{ marginTop: 4, fontSize: 13, color: "#f2efe9" }}>Best {keepyRun.best}</div>
+          </div>
+
+          {!keepyRun.touched && !keepyRun.over && (
+            <p
+              style={{
+                position: "absolute",
+                left: "50%",
+                bottom: "calc(96px + env(safe-area-inset-bottom))",
+                transform: "translateX(-50%)",
+                width: "min(90vw, 380px)",
+                margin: 0,
+                textAlign: "center",
+                fontSize: 14,
+                lineHeight: 1.5,
+                color: "#fffdf8",
+                textShadow: "0 2px 12px rgba(0,0,0,0.6)",
+              }}
+            >
+              {isTouch ? "Tap anywhere" : "Click anywhere or press Space"} as the ball drops into the ring. Gold is
+              perfect.
+            </p>
+          )}
+
+          {keepyCall && !keepyRun.over && (
+            <div
+              key={keepyCall.at}
+              style={{
+                position: "absolute",
+                top: "34%",
+                left: "50%",
+                transform: "translateX(-50%)",
+                fontSize: 22,
+                fontWeight: 700,
+                color: keepyCall.text === "Perfect" ? "#f0c24b" : "#f2efe9",
+                textShadow: "0 2px 14px rgba(0,0,0,0.5)",
+                animation: "keepy-call 700ms ease-out forwards",
+              }}
+            >
+              {keepyCall.text}
+            </div>
+          )}
+
+          {keepyRun.over && (
+            <div
+              role="dialog"
+              aria-label="Keepy-uppies result"
+              style={{
+                position: "absolute",
+                top: "50%",
+                left: "50%",
+                transform: "translate(-50%, -50%)",
+                width: "min(300px, calc(100vw - 32px))",
+                padding: "20px 20px 16px",
+                borderRadius: 16,
+                border: "1px solid rgb(var(--color-divider))",
+                background: "rgb(var(--color-surface) / 0.94)",
+                backdropFilter: "blur(10px)",
+                boxShadow: "0 18px 50px rgba(0,0,0,0.35)",
+                textAlign: "center",
+                pointerEvents: "auto",
+              }}
+            >
+              <div style={{ fontSize: 13, color: "rgb(var(--color-muted))" }}>Dropped it</div>
+              <div style={{ fontSize: 40, fontWeight: 700, lineHeight: 1.1, fontVariantNumeric: "tabular-nums" }}>
+                {keepyRun.count}
+              </div>
+              <div style={{ fontSize: 13, color: "rgb(var(--color-muted))" }}>
+                {keepyRun.count > 0 && keepyRun.count >= keepyRun.best ? "A new best!" : `Best ${keepyRun.best}`}
+              </div>
+              <div style={{ display: "flex", justifyContent: "center", gap: 8, marginTop: 14 }}>
+                <button
+                  type="button"
+                  onClick={startKeepy}
+                  style={{
+                    ...overlayButton,
+                    background: "rgb(var(--color-ocean))",
+                    color: "rgb(var(--color-surface))",
+                    border: "1px solid rgb(var(--color-ocean))",
+                  }}
+                >
+                  Go again
+                </button>
+                <button type="button" onClick={stopKeepy} style={overlayButton}>
+                  Done
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!keepyRun.over && (
+            <button
+              type="button"
+              onClick={stopKeepy}
+              // a press here is leaving, not a touch: it must not reach the room underneath
+              onPointerDown={(e) => e.stopPropagation()}
+              style={{
+                ...overlayButton,
+                position: "absolute",
+                top: "calc(14px + env(safe-area-inset-top))",
+                right: "calc(14px + env(safe-area-inset-right))",
+                pointerEvents: "auto",
+              }}
+            >
+              Done{!isTouch && <span style={{ color: "rgb(var(--color-muted))", fontSize: 12 }}>Esc</span>}
+            </button>
+          )}
         </div>
       )}
 

@@ -216,6 +216,19 @@ html.light .home-bg::after {
   animation: page-fade-in 0.22s ease-out both;
 }
 
+/* Explore room, keepy-uppies: "Perfect" / "Too early" rises a little and fades */
+@keyframes keepy-call {
+  from { opacity: 1; transform: translate(-50%, 0); }
+  to   { opacity: 0; transform: translate(-50%, -14px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes keepy-call {
+    from { opacity: 1; transform: translate(-50%, 0); }
+    to   { opacity: 0; transform: translate(-50%, 0); }
+  }
+}
+
 /* Explore room: the info panel is a bottom sheet on phones, a side rail on
    desktop. Sizing and transforms live here rather than inline, since inline
    styles win over media queries and could not be re-stated per breakpoint. */
