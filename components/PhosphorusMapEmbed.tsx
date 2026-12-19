@@ -264,7 +264,7 @@ export function PhosphorusMapEmbed({ embedded = false, fullscreen = false }: { e
               ["get", "metric_p_sol"],
               "#38bdf8",
               0.035,
-              "#f59e0b",
+              "#f97316",
               0.1,
               "#b91c1c",
             ],
@@ -290,7 +290,7 @@ export function PhosphorusMapEmbed({ embedded = false, fullscreen = false }: { e
             2.5,
             "#052e16",
           ],
-          "fill-opacity": 0.38,
+          "fill-opacity": 0.5,
         },
       });
 
@@ -300,7 +300,7 @@ export function PhosphorusMapEmbed({ embedded = false, fullscreen = false }: { e
         source: "farm-deas",
         paint: {
           "line-color": "#1f2937",
-          "line-opacity": 0.25,
+          "line-opacity": 0.3,
           "line-width": 0.8,
         },
       });
@@ -366,7 +366,7 @@ export function PhosphorusMapEmbed({ embedded = false, fullscreen = false }: { e
               ["get", "metric_p_sol"],
               "#38bdf8",
               0.035,
-              "#f59e0b",
+              "#f97316",
               0.1,
               "#b91c1c",
             ],

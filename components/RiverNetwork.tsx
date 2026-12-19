@@ -17,14 +17,14 @@ const ASPECT = "1000 / 813";
 // drawn back to front: unmonitored reaches are the faint skeleton underneath
 const BANDS = [
   { name: "none", stroke: "rgb(var(--color-muted))", opacity: 0.45, width: 0.7 },
-  { name: "low", stroke: "var(--river-low)", opacity: 0.9, width: 0.9 },
+  // monitored reaches at the live map's 0.95 line opacity
+  { name: "low", stroke: "var(--river-low)", opacity: 0.95, width: 0.9 },
   { name: "mid", stroke: "var(--river-mid)", opacity: 0.95, width: 1 },
-  { name: "high", stroke: "var(--river-high)", opacity: 1, width: 1.15 },
+  { name: "high", stroke: "var(--river-high)", opacity: 0.95, width: 1.15 },
 ] as const;
 
-// Cattle per hectare by farm ward, under the rivers. Colours are per theme in
-// src/index.css: the live map's ramp in light mode, the same greens run dark to
-// bright in dark mode.
+// Cattle per hectare by farm ward, under the rivers, in the live map's ramp
+// (colours in src/index.css, the same in both themes).
 export const FARM_BANDS = [
   { name: "sparse", label: "< 0.5", colour: "var(--farm-sparse)" },
   { name: "low", label: "0.5–1.5", colour: "var(--farm-low)" },

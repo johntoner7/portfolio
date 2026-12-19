@@ -30,16 +30,18 @@
   --color-ink: 240 237 230;
   --color-muted: 168 162 150;
   --color-divider: 54 48 40;
-  /* hero river network: the live map's phosphorus breaks, lifted for a dark page */
+  /*
+    The hero map in the live rivers site's own colours (rivers.climategapni.com),
+    the same in both themes: soluble phosphorus breaks at 0.035 and 0.1 mg/l,
+    and cattle per hectare by farm ward at the live map's 0.5 fill opacity.
+  */
   --river-low: #38bdf8;
-  --river-mid: #f59e0b;
-  --river-high: #ef4444;
-  /* hero farm wards, cattle per ha: the live map's greens, run dark to bright
-     because its darkest step (the densest wards) would vanish into this page */
-  --farm-sparse: rgb(20 83 45 / 0.1);
-  --farm-low: rgb(21 128 61 / 0.14);
-  --farm-mid: rgb(34 197 94 / 0.17);
-  --farm-high: rgb(187 247 208 / 0.22);
+  --river-mid: #f97316;
+  --river-high: #b91c1c;
+  --farm-sparse: rgb(248 250 252 / 0.5); /* #f8fafc */
+  --farm-low: rgb(187 247 208 / 0.5); /* #bbf7d0 */
+  --farm-mid: rgb(22 101 52 / 0.5); /* #166534 */
+  --farm-high: rgb(5 46 22 / 0.5); /* #052e16 */
 }
 
 
@@ -55,14 +57,6 @@ html.light {
   --color-ink: 28 25 20;
   --color-muted: 96 89 78;
   --color-divider: 214 206 190;
-  --river-low: #0284c7;
-  --river-mid: #d97706;
-  --river-high: #b91c1c;
-  /* the live map's ramp as-is */
-  --farm-sparse: rgb(248 250 252 / 0.3);
-  --farm-low: rgb(187 247 208 / 0.35);
-  --farm-mid: rgb(22 101 52 / 0.18);
-  --farm-high: rgb(5 46 22 / 0.24);
 }
 
 html {
