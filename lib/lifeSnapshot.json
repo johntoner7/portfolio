@@ -1,100 +1,136 @@
 {
-  "generatedOn": "2026-11-26",
+  "generatedOn": "2026-12-19",
   "spotify": {
-    "from": "2026-08-28",
-    "to": "2026-11-26",
-    "hours": 79,
-    "artists": 152,
-    "daysWithMusic": 82,
+    "from": "2026-09-20",
+    "to": "2026-12-19",
+    "hours": 76,
+    "artists": 164,
+    "daysWithMusic": 83,
     "span": 91,
-    "streakDays": 18,
+    "streakDays": 24,
     "topArtists": [
       {
         "name": "Drake",
-        "plays": 307,
-        "hours": 16.7
+        "plays": 236,
+        "hours": 13
       },
       {
         "name": "J. Cole",
-        "plays": 199,
-        "hours": 10.6
+        "plays": 179,
+        "hours": 10.1
       },
       {
         "name": "Kanye West",
-        "plays": 178,
-        "hours": 9.9
+        "plays": 159,
+        "hours": 9.2
       },
       {
         "name": "Kendrick Lamar",
-        "plays": 66,
-        "hours": 4.3
+        "plays": 61,
+        "hours": 4.2
       },
       {
         "name": "JAŸ-Z",
-        "plays": 66,
-        "hours": 3.3
+        "plays": 60,
+        "hours": 3.1
       }
     ],
     "topTrack": {
-      "name": "B.B. King Freestyle (with Drake)",
-      "artist": "Lil Wayne",
-      "plays": 19
+      "name": "Old Dog (with Petey Pablo)",
+      "artist": "J. Cole",
+      "plays": 18
     },
     "albums": [
       {
         "name": "The Fall-Off",
         "artist": "J. Cole",
-        "plays": 91,
+        "plays": 78,
         "cover": "https://i.scdn.co/image/ab67616d0000b27380788f104c780412212e97e3"
       },
       {
         "name": "ICEMAN",
         "artist": "Drake",
-        "plays": 55,
+        "plays": 34,
         "cover": "https://i.scdn.co/image/ab67616d0000b273fe9d3ab9adb1d3b59835b81c"
       },
       {
         "name": "808s & Heartbreak",
         "artist": "Kanye West",
-        "plays": 25,
+        "plays": 24,
         "cover": "https://i.scdn.co/image/ab67616d0000b27365fbf56c2837be4879b5020a"
+      },
+      {
+        "name": "Donuts",
+        "artist": "J Dilla",
+        "plays": 23,
+        "cover": "https://i.scdn.co/image/ab67616d0000b27383bb78285449998bb974da45"
       },
       {
         "name": "ASTROWORLD",
         "artist": "Travis Scott",
-        "plays": 23,
+        "plays": 18,
         "cover": "https://i.scdn.co/image/ab67616d0000b273daec894c14c0ca42d76eeb32"
       },
       {
-        "name": "B.B. King Freestyle",
-        "artist": "Lil Wayne",
-        "plays": 19,
-        "cover": "https://i.scdn.co/image/ab67616d0000b2737f06ef8f9489978f59ebe74a"
-      },
-      {
-        "name": "HEROES & VILLAINS",
-        "artist": "Metro Boomin",
-        "plays": 19,
-        "cover": "https://i.scdn.co/image/ab67616d0000b273c4fee55d7b51479627c31f89"
+        "name": "Some Rap Songs",
+        "artist": "Earl Sweatshirt",
+        "plays": 18,
+        "cover": "https://i.scdn.co/image/ab67616d0000b2732b688ab63b1a5f281cfdf451"
       }
     ],
     "complete": false
   },
   "running": {
-    "from": "2026-08-28",
-    "to": "2026-11-26",
-    "runs": 26,
-    "km": 147,
-    "hours": 14,
+    "from": "2026-09-20",
+    "to": "2026-12-19",
+    "runs": 32,
+    "km": 188,
+    "hours": 18,
     "longestKm": 11,
-    "fastestPace": 317,
+    "fastestPace": 310,
     "fastestPaceMinKm": 5,
     "shoes": []
   },
   "spanish": {
-    "lessons": 2,
+    "lessons": 4,
     "learned": 0,
     "words": [
+      {
+        "es": "la escala",
+        "en": "stopover; connection"
+      },
+      {
+        "es": "la estancia",
+        "en": "stay"
+      },
+      {
+        "es": "el frigorífico",
+        "en": "fridge"
+      },
+      {
+        "es": "comprobar",
+        "en": "to check"
+      },
+      {
+        "es": "el peldaño",
+        "en": "step (of a staircase)"
+      },
+      {
+        "es": "tranquilizar",
+        "en": "to reassure; to calm"
+      },
+      {
+        "es": "la pista de esquí",
+        "en": "ski slope"
+      },
+      {
+        "es": "la manía",
+        "en": "quirk; habit"
+      },
+      {
+        "es": "la obsesión",
+        "en": "obsession"
+      },
       {
         "es": "la antelación",
         "en": "advance notice; plenty of time beforehand"
@@ -210,6 +246,14 @@
       {
         "es": "la puesta de sol",
         "en": "sunset"
+      },
+      {
+        "es": "la jornada",
+        "en": "working day; the hours someone works"
+      },
+      {
+        "es": "el estropajo",
+        "en": "scouring pad; washing-up sponge"
       }
     ]
   }
