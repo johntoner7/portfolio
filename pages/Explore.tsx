@@ -28,6 +28,7 @@ import { ColourWheel } from "@/components/explore/ColourWheel";
 import type { Lamps, PlayerHandle, Seat } from "@/components/explore/ExploreScene";
 import type { BallEvent } from "@/components/explore/footballPhysics";
 import { LaptopTerminal } from "@/components/explore/LaptopTerminal";
+import { features } from "@/lib/features";
 import {
   BOARD_INKS,
   BOARD_NIBS,
@@ -1797,7 +1798,12 @@ export function Explore() {
         onSit={sitFromTerminal}
       />
 
-      <ExplorePanel item={selected} onClose={() => setSelectedId(null)} onPlay={startFootball} />
+      <ExplorePanel
+        item={selected}
+        onClose={() => setSelectedId(null)}
+        // behind a flag: without it the football is only its project panel
+        onPlay={features.football ? startFootball : undefined}
+      />
       <ExploreCredits open={creditsOpen} onClose={() => setCreditsOpen(false)} />
     </div>
 
