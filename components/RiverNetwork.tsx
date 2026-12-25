@@ -25,7 +25,7 @@ const BANDS = [
 
 // Cattle per hectare by farm ward, under the rivers, in the live map's ramp
 // (colours in src/index.css, the same in both themes).
-export const FARM_BANDS = [
+const FARM_BANDS = [
   { name: "sparse", label: "< 0.5", colour: "var(--farm-sparse)" },
   { name: "low", label: "0.5–1.5", colour: "var(--farm-low)" },
   { name: "mid", label: "1.5–2.5", colour: "var(--farm-mid)" },
@@ -64,7 +64,7 @@ export function RiverNetwork({ className }: { className?: string }) {
           viewBox={`0 0 ${data.width} ${data.height}`}
           className="h-full w-full"
           role="img"
-          aria-label={`Northern Ireland's rivers coloured by soluble phosphorus level, ${data.year}`}
+          aria-label={`Northern Ireland's rivers coloured by phosphorus level, ${data.year}`}
         >
           {/* the coast, the border and the large loughs' shores; there from the start, framing the reveal */}
           <path

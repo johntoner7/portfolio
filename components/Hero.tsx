@@ -3,34 +3,25 @@ import { ArrowRight, ArrowUpRight, Mail } from "lucide-react";
 import { ButtonLink } from "@/components/Button";
 import { PolaroidPrint } from "@/components/PolaroidPrint";
 import { SharedFilters } from "@/components/photos/SharedFilters";
-import { FARM_BANDS, RiverNetwork } from "@/components/RiverNetwork";
+import { RiverNetwork } from "@/components/RiverNetwork";
 import { siteData } from "@/lib/data";
 
 const LEGEND = [
-  { label: "< 0.035 mg/l", colour: "var(--river-low)" },
-  { label: "0.035–0.1", colour: "var(--river-mid)" },
-  { label: "> 0.1", colour: "var(--river-high)" },
+  { label: "Low", colour: "var(--river-low)" },
+  { label: "Medium", colour: "var(--river-mid)" },
+  { label: "High", colour: "var(--river-high)" },
 ];
 
-/*
- * Atlas furniture, placed in the river file's own 1000 x 813 frame so it sits
- * on the right places at any size. Positions come from the same equirectangular
- * projection scripts/make-hero-rivers.mjs uses (NI outline bounds, squashed by
- * cos(latitude)); at that scale 25 km is 141.5 units across.
- */
-const MAP_W = 1000;
-const MAP_H = 813;
-const at = (x: number, y: number) => ({ left: `${(x / MAP_W) * 100}%`, top: `${(y / MAP_H) * 100}%` });
-const SCALE_25KM = `${(141.5 / MAP_W) * 100}%`;
+// Scale bar length as a share of the map's width: 25 km is 141.5 of the river
+// file's 1000 units, from the projection in scripts/make-hero-rivers.mjs.
+const SCALE_25KM = `${(141.5 / 1000) * 100}%`;
 
 const RIVERS_SITE = siteData.projects.find((p) => p.slug === "lough-neagh-phosphorus-pipeline")?.links[0]?.href ?? "#projects";
 
 function MapPlate() {
   return (
     <figure className="col-span-2 flex flex-col rounded-tile bg-surface/80 p-4 sm:p-6 md:col-span-1 md:row-span-2 lg:col-span-2 lg:min-h-0">
-      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted sm:text-[11px]">
-        <span>Soluble phosphorus</span>
-      </div>
+      <p className="font-body text-sm font-semibold text-ink sm:text-base">River pollution in Northern Ireland</p>
 
       {/*
         Fit the map inside whatever box the grid gives it, keeping its shape:
@@ -39,31 +30,6 @@ function MapPlate() {
       <div className="mt-3 flex aspect-[1000/813] w-full items-center [container-type:size] lg:aspect-auto lg:min-h-0 lg:flex-1">
         <div className="relative mx-auto aspect-[1000/813] w-[min(100cqw,calc(100cqh*1000/813))]">
           <RiverNetwork className="w-full" />
-          <span
-            className="map-label pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-display text-[10px] italic tracking-[0.06em] text-ink sm:text-[13px]"
-            style={at(629, 437)}
-          >
-            Lough Neagh
-          </span>
-          <span
-            className="map-label pointer-events-none absolute flex -translate-x-[3px] -translate-y-1/2 items-center gap-1.5 font-mono text-[9px] tracking-[0.12em] text-ink sm:text-[11px]"
-            style={at(819, 451)}
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-ink" />
-            BELFAST
-          </span>
-          <span
-            className="map-label pointer-events-none absolute hidden origin-left -rotate-[76deg] whitespace-nowrap font-display text-[11px] italic tracking-[0.2em] text-muted sm:block"
-            style={at(612, 300)}
-          >
-            River Bann
-          </span>
-          <span className="map-label pointer-events-none absolute left-[3%] top-[3%] flex flex-col items-center gap-0.5 font-mono text-[10px] text-muted" aria-hidden>
-            <svg width="12" height="19" viewBox="0 0 14 22">
-              <path d="M7 1 L13 21 L7 16 L1 21 Z" fill="currentColor" />
-            </svg>
-            N
-          </span>
           <span className="map-label pointer-events-none absolute bottom-[3%] left-[3%] hidden flex-col gap-1 font-mono text-[10px] text-muted sm:flex" style={{ width: SCALE_25KM }} aria-hidden>
             <span className="flex h-[5px] w-full border border-current">
               <span className="w-1/2 bg-current" />
@@ -78,23 +44,17 @@ function MapPlate() {
 
       <figcaption className="mt-3 flex flex-col gap-2.5 font-mono text-[11px] leading-5 text-muted">
         <p className="hidden lg:block">
-          Every river in Northern Ireland coloured by soluble phosphorus, over cattle density by farm ward (2024). From my Lough Neagh pipeline.
+          Rivers are coloured by how much phosphorus, a common pollutant, is in the water. Darker green land has more cattle.
         </p>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <ul className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <li>Phosphorus:</li>
             {LEGEND.map((item) => (
               <li key={item.label} className="flex items-center gap-1.5">
                 <span aria-hidden className="h-[3px] w-3.5 rounded-full" style={{ background: item.colour }} />
                 {item.label}
               </li>
             ))}
-            <li className="hidden items-center gap-1.5 xl:flex">
-              <span className="sr-only">Cattle per hectare:</span>
-              {FARM_BANDS.map((band) => (
-                <span key={band.name} aria-hidden className="h-2.5 w-2.5 rounded-sm" style={{ background: band.colour }} />
-              ))}
-              <span aria-hidden>cattle / ha</span>
-            </li>
           </ul>
           <a
             href={RIVERS_SITE}
