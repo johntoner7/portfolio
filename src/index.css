@@ -393,24 +393,52 @@ html.light .home-bg::after {
   border-radius: 50%;
   background: #fff;
   opacity: var(--fade);
+  animation: seasonal-sway var(--swing) ease-in-out var(--start) infinite alternate;
+}
+
+/* most snow is too far off to have a shape: soft-edged specks */
+.seasonal-christmas i {
+  background: radial-gradient(closest-side, var(--snow) 45%, transparent);
+  --snow: #fff;
+}
+
+/* every third flake is near enough to show its six arms, turning slowly */
+.seasonal-christmas span:nth-child(3n) {
+  width: calc(var(--size) * 2.4);
+  height: calc(var(--size) * 2.4);
+}
+
+.seasonal-christmas span:nth-child(3n) i {
+  border-radius: 0;
+  background: var(--snow);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath transform='rotate(0 12 12)' d='M12 12V1M12 5L9 2.5M12 5l3-2.5M12 8.5L8.5 6M12 8.5L15.5 6'/%3E%3Cpath transform='rotate(60 12 12)' d='M12 12V1M12 5L9 2.5M12 5l3-2.5M12 8.5L8.5 6M12 8.5L15.5 6'/%3E%3Cpath transform='rotate(120 12 12)' d='M12 12V1M12 5L9 2.5M12 5l3-2.5M12 8.5L8.5 6M12 8.5L15.5 6'/%3E%3Cpath transform='rotate(180 12 12)' d='M12 12V1M12 5L9 2.5M12 5l3-2.5M12 8.5L8.5 6M12 8.5L15.5 6'/%3E%3Cpath transform='rotate(240 12 12)' d='M12 12V1M12 5L9 2.5M12 5l3-2.5M12 8.5L8.5 6M12 8.5L15.5 6'/%3E%3Cpath transform='rotate(300 12 12)' d='M12 12V1M12 5L9 2.5M12 5l3-2.5M12 8.5L8.5 6M12 8.5L15.5 6'/%3E%3C/svg%3E") center / contain no-repeat;
+  animation:
+    seasonal-sway var(--swing) ease-in-out var(--start) infinite alternate,
+    seasonal-spin var(--turn) linear var(--start) infinite;
 }
 
 /* white would vanish on the light page, so the snow turns a pale blue */
 html.light .seasonal-christmas i {
-  background: #8fb4d6;
+  --snow: #7ea6cc;
 }
 
-/* leaves and petals: bigger, pointed at two corners, turning as they fall */
+/* leaves and petals: bigger, and pointed at two corners */
 .seasonal-halloween span,
 .seasonal-easter span {
   width: calc(var(--size) * 2);
   height: calc(var(--size) * 1.4);
 }
 
+/*
+ * Sway and turn use different properties, so the two run at their own pace on
+ * the one flake: `translate` and `rotate` for the swing, `transform` for the roll.
+ */
 .seasonal-halloween i,
 .seasonal-easter i {
   border-radius: 100% 0;
-  animation: seasonal-turn 7s linear infinite;
+  animation:
+    seasonal-rock var(--swing) ease-in-out var(--start) infinite alternate,
+    seasonal-roll var(--turn) linear var(--start) infinite;
 }
 
 .seasonal-halloween i { background: #d0752a; }
@@ -420,15 +448,39 @@ html.light .seasonal-christmas i {
 .seasonal-newyear i {
   border-radius: 1px;
   background: #d9a93a;
-  animation: seasonal-turn 3s linear infinite;
+  animation:
+    seasonal-sway var(--swing) ease-in-out var(--start) infinite alternate,
+    seasonal-flip var(--turn) linear var(--start) infinite;
 }
 
 @keyframes seasonal-fall {
   to { transform: translate(var(--drift), calc(100vh + 24px)); }
 }
 
-@keyframes seasonal-turn {
+@keyframes seasonal-sway {
+  from { translate: calc(var(--sway) * -1) 0; }
+  to { translate: var(--sway) 0; }
+}
+
+/* a pendulum's swoop: tipped up at each end, dipping through the middle */
+@keyframes seasonal-rock {
+  0% { translate: calc(var(--sway) * -1) 0; rotate: 40deg; }
+  50% { translate: 0 calc(var(--sway) * 0.35); rotate: 0deg; }
+  100% { translate: var(--sway) 0; rotate: -40deg; }
+}
+
+@keyframes seasonal-spin {
   to { transform: rotate(360deg); }
+}
+
+@keyframes seasonal-roll {
+  from { transform: rotate3d(1, 0.3, 0, 0deg); }
+  to { transform: rotate3d(1, 0.3, 0, 360deg); }
+}
+
+@keyframes seasonal-flip {
+  from { transform: rotate3d(1, 1, 0.3, 0deg); }
+  to { transform: rotate3d(1, 1, 0.3, 360deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
