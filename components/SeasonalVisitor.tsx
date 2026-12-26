@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
+import { useDismiss } from "@/hooks/useSeasonalLabel";
 import { season, type Season } from "@/lib/season";
 
 type Spot = "name" | "map" | "footer";
@@ -120,19 +121,39 @@ const VISITORS: Record<Season, Record<Spot, [label: string, drawing: ReactNode]>
 
 /** A small still easter egg tucked into the page, there only in season. */
 export function SeasonalVisitor({ spot, className }: { spot: Spot; className: string }) {
+  // opened by a mouse or the keyboard it stays; opened by a tap it times out
+  const [shown, setShown] = useState<"held" | "tapped" | null>(null);
+  const close = useCallback(() => setShown(null), []);
+  useDismiss(shown !== null, shown === "tapped", close);
+
   if (!season) return null;
   const [label, drawing] = VISITORS[season][spot];
   // the footer sits at the page's edge and the map's corner at its tile's, so those open inwards
-  const side = spot === "name" ? "left-0" : spot === "map" ? "right-0" : "left-1/2 -translate-x-1/2";
+  // the name sits just under the header, so its label opens downwards
+  const side =
+    spot === "name"
+      ? "left-0 top-full mt-2"
+      : `bottom-full mb-2 ${spot === "map" ? "right-0" : "left-0 sm:left-1/2 sm:-translate-x-1/2"}`;
 
   return (
-    <span tabIndex={0} role="img" aria-label={label} className={`group/visitor z-20 block outline-none ${className}`}>
-      <svg viewBox="0 0 40 40" aria-hidden className={`h-full w-full overflow-visible transition-transform group-hover/visitor:-rotate-6 group-focus-visible/visitor:-rotate-6 ${spot === "name" ? "-rotate-12" : ""}`}>
+    <span
+      tabIndex={0}
+      role="img"
+      aria-label={label}
+      onPointerEnter={(e) => e.pointerType === "mouse" && setShown("held")}
+      onPointerLeave={(e) => e.pointerType === "mouse" && close()}
+      // not sent when the touch turns into a scroll, so scrolling past opens nothing
+      onPointerUp={(e) => e.pointerType !== "mouse" && setShown("tapped")}
+      onFocus={(e) => e.currentTarget.matches(":focus-visible") && setShown("held")}
+      onBlur={close}
+      className={`z-20 block outline-none ${className}`}
+    >
+      <svg viewBox="0 0 40 40" aria-hidden className={`h-full w-full overflow-visible transition-transform ${shown ? "-rotate-6" : spot === "name" ? "-rotate-12" : ""}`}>
         {drawing}
       </svg>
       <span
         aria-hidden
-        className={`pointer-events-none absolute bottom-full mb-2 whitespace-nowrap rounded-full bg-ink px-3 py-1.5 font-body text-xs font-medium leading-none tracking-normal text-page opacity-0 transition-opacity group-hover/visitor:opacity-100 group-focus/visitor:opacity-100 ${side}`}
+        className={`pointer-events-none absolute whitespace-nowrap rounded-full bg-ink px-3 py-1.5 font-body text-xs font-medium leading-none tracking-normal text-page transition-opacity ${shown ? "opacity-100" : "opacity-0"} ${side}`}
       >
         {label}
       </span>

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { useDismiss } from "@/hooks/useSeasonalLabel";
 import { season, type Season } from "@/lib/season";
 
 const LABELS: Record<Season, string> = {
@@ -44,12 +45,22 @@ function isBackdrop(target: Element) {
  */
 function useHeldFlake() {
   const field = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const held = useRef<Element | null>(null);
+  const [at, setAt] = useState<{ x: number; y: number; tapped: boolean } | null>(null);
+
+  const release = useCallback(() => {
+    held.current?.classList.remove("held");
+    held.current = null;
+    setAt(null);
+  }, []);
+  useDismiss(at !== null, at?.tapped ?? false, release);
 
   useEffect(() => {
-    let held: Element | null = null;
     const hold = (event: PointerEvent) => {
-      const { clientX: x, clientY: y, target } = event;
+      const { clientX: x, clientY: y, target, pointerType } = event;
+      const tapped = pointerType !== "mouse";
+      // a finger moving is a scroll or a swipe; only a tap picks a flake
+      if (tapped && event.type === "pointermove") return;
       const flake =
         target instanceof Element && isBackdrop(target)
           ? Array.from(field.current?.children ?? []).find((node) => {
@@ -59,19 +70,24 @@ function useHeldFlake() {
               return x > box.left - 6 && x < box.right + 6 && y > box.top - 6 && y < box.bottom + 6;
             })
           : undefined;
-      if (flake === (held ?? undefined)) return;
-      held?.classList.remove("held");
-      held = flake ?? null;
-      held?.classList.add("held");
-      setAt(held ? { x, y } : null);
+      if (!flake) return release();
+      if (flake === held.current) return;
+      release();
+      held.current = flake;
+      flake.classList.add("held");
+      setAt({ x, y, tapped });
     };
+    // a touch "leaves" as soon as the finger lifts, so only a mouse leaving counts
+    const leave = (event: PointerEvent) => event.pointerType === "mouse" && release();
     window.addEventListener("pointermove", hold);
-    window.addEventListener("pointerdown", hold);
+    window.addEventListener("pointerup", hold);
+    document.documentElement.addEventListener("pointerleave", leave);
     return () => {
       window.removeEventListener("pointermove", hold);
-      window.removeEventListener("pointerdown", hold);
+      window.removeEventListener("pointerup", hold);
+      document.documentElement.removeEventListener("pointerleave", leave);
     };
-  }, []);
+  }, [release]);
 
   return { field, at };
 }
@@ -125,7 +141,8 @@ export function SeasonalOverlay() {
           <p
             className="pointer-events-none fixed z-50 whitespace-nowrap rounded-full bg-ink px-3 py-1.5 text-xs leading-none text-page"
             // near the right edge it opens leftwards, to stay on screen
-            style={{ top: at.y - 12, ...(at.x > window.innerWidth / 2 ? { right: window.innerWidth - at.x + 12 } : { left: at.x + 12 }) }}
+            // and under the pointer when there is no room above
+            style={{ top: at.y < 48 ? at.y + 16 : at.y - 32, ...(at.x > window.innerWidth / 2 ? { right: window.innerWidth - at.x + 12 } : { left: at.x + 12 }) }}
           >
             {LABELS[season]}
           </p>,
