@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { usePhotos } from "@/hooks/usePhotos";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { TableBackground } from "@/components/photos/TableBackground";
@@ -17,7 +17,7 @@ import { getCloudinaryUrl } from "@/utils/cloudinary";
  * Explore room, which mounts it as an in-place overlay so opening the
  * photo board doesn't leave the room.
  */
-export function PhotoScrapbook() {
+export function PhotoScrapbook({ backdrop }: { /** drawn over the table, under the prints */ backdrop?: ReactNode }) {
   const years = usePhotos();
   const isMobile = useIsMobile();
   // Below this the single-column zigzag reads well; above it that column leaves most of the screen empty.
@@ -44,6 +44,7 @@ export function PhotoScrapbook() {
       <SharedFilters />
       <ScrollProgress />
       <TableBackground />
+      {backdrop}
 
       <div style={{ position: "relative", margin: "0 auto", maxWidth: isWide ? 1200 : 760, paddingLeft: isWide ? 40 : "1%", paddingRight: isWide ? 40 : "1%", zIndex: 1 }}>
         <div style={{ position: "relative", zIndex: 7, paddingTop: 32, paddingBottom: 160 }}>

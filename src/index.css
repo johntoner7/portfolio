@@ -363,54 +363,27 @@ html.light .home-bg::after {
   .tile-art { display: block; }
 }
 
-/* seasonal drift over the flat pages: see components/SeasonalOverlay.tsx */
+/* seasonal drift behind the flat pages: see components/SeasonalOverlay.tsx */
 .seasonal {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 0;
   overflow: hidden;
   pointer-events: none;
 }
 
-/* the span falls and carries the label; the <i> inside is the flake, and does any turning */
+/* the span falls; the <i> inside is the flake, and does any turning */
 .seasonal span {
   position: absolute;
   top: -12px;
   width: var(--size);
   height: var(--size);
-  pointer-events: auto;
   animation: seasonal-fall linear infinite;
 }
 
-/* a flake is only a few pixels, so give the pointer more to catch */
-.seasonal span::before {
-  content: "";
-  position: absolute;
-  inset: -5px;
-}
-
-.seasonal span:hover,
-.seasonal span:hover i {
+.seasonal span.held,
+.seasonal span.held i {
   animation-play-state: paused;
-}
-
-.seasonal span:hover::after {
-  content: attr(data-label);
-  position: absolute;
-  top: -6px;
-  left: calc(100% + 8px);
-  white-space: nowrap;
-  border-radius: 999px;
-  padding: 6px 12px;
-  font-size: 12px;
-  line-height: 1;
-  background: rgb(var(--color-ink));
-  color: rgb(var(--color-page));
-}
-
-.seasonal span.leftward:hover::after {
-  left: auto;
-  right: calc(100% + 8px);
 }
 
 .seasonal i {
