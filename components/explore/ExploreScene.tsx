@@ -54,6 +54,8 @@ import {
   WALL_HEIGHT,
   WINDOW,
 } from "./roomLayout";
+import { CORNER, FAIRY_PALETTE, SeasonalDecor } from "./Seasonal";
+import { isChristmas, season } from "@/lib/season";
 
 const EYE_HEIGHT = 1.6;
 /** a step in from the door, looking across at the desk under the window */
@@ -165,6 +167,8 @@ const PROP_OBSTACLES: [number, number, number][] = [
   [RECORD_CABINET.x + 0.3, ROOM_Z - 0.3, 0.42],
   // the trainers by the door
   [TRAINERS.x, TRAINERS.z, 0.3],
+  // the tree or the pumpkins, when they're up
+  ...(isChristmas || season === "halloween" ? [[CORNER.x, CORNER.z, 0.4] as [number, number, number]] : []),
 ];
 
 const themes = {
@@ -555,11 +559,11 @@ function FairyLights({ theme }: { theme: ThemeName }) {
 
   useEffect(() => () => wire.dispose(), [wire]);
 
-  // switched off, the bulbs are just glass on a wire
-  const glow = useMemo(
-    () => new THREE.Color(!on ? "#5b5347" : theme === "dark" ? "#ffc864" : "#f6dfaa"),
-    [theme, on],
-  );
+  // switched off, the bulbs are just glass on a wire; in season they take turns at colours
+  const glow = useMemo(() => {
+    const colours = !on ? ["#5b5347"] : (FAIRY_PALETTE ?? [theme === "dark" ? "#ffc864" : "#f6dfaa"]);
+    return colours.map((colour) => new THREE.Color(colour));
+  }, [theme, on]);
   const scratch = useMemo(() => new THREE.Color(), []);
 
   useEffect(() => {
@@ -569,7 +573,7 @@ function FairyLights({ theme }: { theme: ThemeName }) {
     points.forEach((p, i) => {
       matrix.makeTranslation(p.x, p.y, p.z);
       mesh.setMatrixAt(i, matrix);
-      mesh.setColorAt(i, glow);
+      mesh.setColorAt(i, glow[i % glow.length]);
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -582,7 +586,7 @@ function FairyLights({ theme }: { theme: ThemeName }) {
     const t = state.clock.elapsedTime;
     for (let i = 0; i < points.length; i++) {
       const level = 0.78 + 0.22 * Math.sin(t * 1.6 + i * 2.3) * Math.sin(t * 0.7 + i);
-      mesh.setColorAt(i, scratch.copy(glow).multiplyScalar(level));
+      mesh.setColorAt(i, scratch.copy(glow[i % glow.length]).multiplyScalar(level));
     }
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   });
@@ -3377,6 +3381,7 @@ function Room({ theme }: { theme: ThemeName }) {
           <RecordCabinet theme={theme} />
           <FloorLamp theme={theme} />
           <OutsideView theme={theme} />
+          <SeasonalDecor />
         </Suspense>
       </ModelBoundary>
       <TapMarker theme={theme} />

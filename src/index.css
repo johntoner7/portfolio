@@ -362,3 +362,102 @@ html.light .home-bg::after {
 @container (min-height: 150px) {
   .tile-art { display: block; }
 }
+
+/* seasonal drift over the flat pages: see components/SeasonalOverlay.tsx */
+.seasonal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* the span falls and carries the label; the <i> inside is the flake, and does any turning */
+.seasonal span {
+  position: absolute;
+  top: -12px;
+  width: var(--size);
+  height: var(--size);
+  pointer-events: auto;
+  animation: seasonal-fall linear infinite;
+}
+
+/* a flake is only a few pixels, so give the pointer more to catch */
+.seasonal span::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+
+.seasonal span:hover,
+.seasonal span:hover i {
+  animation-play-state: paused;
+}
+
+.seasonal span:hover::after {
+  content: attr(data-label);
+  position: absolute;
+  top: -6px;
+  left: calc(100% + 8px);
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  line-height: 1;
+  background: rgb(var(--color-ink));
+  color: rgb(var(--color-page));
+}
+
+.seasonal span.leftward:hover::after {
+  left: auto;
+  right: calc(100% + 8px);
+}
+
+.seasonal i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #fff;
+  opacity: var(--fade);
+}
+
+/* white would vanish on the light page, so the snow turns a pale blue */
+html.light .seasonal-christmas i {
+  background: #8fb4d6;
+}
+
+/* leaves and petals: bigger, pointed at two corners, turning as they fall */
+.seasonal-halloween span,
+.seasonal-easter span {
+  width: calc(var(--size) * 2);
+  height: calc(var(--size) * 1.4);
+}
+
+.seasonal-halloween i,
+.seasonal-easter i {
+  border-radius: 100% 0;
+  animation: seasonal-turn 7s linear infinite;
+}
+
+.seasonal-halloween i { background: #d0752a; }
+.seasonal-halloween span:nth-child(3n) i { background: #a4502a; }
+.seasonal-easter i { background: #e9a3bd; }
+
+.seasonal-newyear i {
+  border-radius: 1px;
+  background: #d9a93a;
+  animation: seasonal-turn 3s linear infinite;
+}
+
+@keyframes seasonal-fall {
+  to { transform: translate(var(--drift), calc(100vh + 24px)); }
+}
+
+@keyframes seasonal-turn {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seasonal { display: none; }
+}

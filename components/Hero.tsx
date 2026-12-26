@@ -4,6 +4,7 @@ import { ButtonLink } from "@/components/Button";
 import { PolaroidPrint } from "@/components/PolaroidPrint";
 import { SharedFilters } from "@/components/photos/SharedFilters";
 import { RiverNetwork } from "@/components/RiverNetwork";
+import { SeasonalVisitor } from "@/components/SeasonalVisitor";
 import { siteData } from "@/lib/data";
 
 const LEGEND = [
@@ -20,8 +21,9 @@ const RIVERS_SITE = siteData.projects.find((p) => p.slug === "lough-neagh-phosph
 
 function MapPlate() {
   return (
-    <figure className="col-span-2 flex flex-col rounded-tile bg-surface/80 p-4 sm:p-6 md:col-span-1 md:row-span-2 lg:col-span-2 lg:min-h-0">
+    <figure className="relative col-span-2 flex flex-col rounded-tile bg-surface/80 p-4 sm:p-6 md:col-span-1 md:row-span-2 lg:col-span-2 lg:min-h-0">
       <p className="font-body text-sm font-semibold text-ink sm:text-base">River pollution in Northern Ireland</p>
+      <SeasonalVisitor spot="map" className="absolute right-4 top-3 h-8 w-8 sm:right-6 sm:top-4" />
 
       {/*
         Fit the map inside whatever box the grid gives it, keeping its shape:
@@ -121,9 +123,12 @@ export function Hero() {
       className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-rows-[auto_minmax(15rem,1fr)_minmax(15rem,1fr)] lg:h-[clamp(600px,calc(100svh-var(--nav-h)-2rem),56rem)] lg:grid-cols-4 lg:grid-rows-[1.15fr_1fr]"
     >
       <div className="col-span-2 flex flex-col justify-between gap-4 rounded-tile bg-surface p-5 sm:gap-8 sm:p-8 lg:p-10">
-        <h1 id="hero-name" className="font-display text-[clamp(3rem,min(8vw,12svh),7rem)] leading-[0.92] tracking-[-0.03em] text-ink">
-          {hero.title}
-        </h1>
+        <div className="relative w-fit">
+          <h1 id="hero-name" className="font-display text-[clamp(3rem,min(8vw,12svh),7rem)] leading-[0.92] tracking-[-0.03em] text-ink">
+            {hero.title}
+          </h1>
+          <SeasonalVisitor spot="name" className="absolute -left-3 -top-5 h-9 w-9 sm:-left-5 sm:-top-7 sm:h-12 sm:w-12" />
+        </div>
         <div className="flex flex-col gap-4 sm:gap-6">
           <p className="max-w-xl text-base leading-relaxed text-muted sm:text-lg lg:text-[19px]">{hero.copy}</p>
           <div className="flex flex-wrap gap-2.5 sm:gap-3">
