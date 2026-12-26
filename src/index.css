@@ -492,3 +492,9 @@ html.light .seasonal-christmas i {
 @media (pointer: coarse) {
   .photos-page .seasonal { display: none; }
 }
+
+/* The photos' grain is generated live by SVG noise filters, two over the whole
+   screen and two on every print. Phones and tablets go without. */
+@media (pointer: coarse) {
+  .photo-grain { display: none; }
+}

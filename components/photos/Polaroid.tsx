@@ -100,7 +100,7 @@ export function Polaroid({ photo, index, slotTop, isMobile, onOpen, placement, l
         }}
       >
         {/* Paper texture */}
-        <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0.09, zIndex: 1, mixBlendMode: "multiply" }} xmlns="http://www.w3.org/2000/svg">
+        <svg className="photo-grain" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0.09, zIndex: 1, mixBlendMode: "multiply" }} xmlns="http://www.w3.org/2000/svg">
           <rect width="100%" height="100%" filter="url(#shared-paper)" />
         </svg>
 
@@ -113,6 +113,7 @@ export function Polaroid({ photo, index, slotTop, isMobile, onOpen, placement, l
                 src={getCloudinaryUrl(photo.cloudinaryId, 32)}
                 alt=""
                 aria-hidden
+                loading={index < 2 ? "eager" : "lazy"}
                 decoding="async"
                 onLoad={(e) => recordRatio(photo.id, e.currentTarget)}
                 style={{
@@ -121,6 +122,9 @@ export function Polaroid({ photo, index, slotTop, isMobile, onOpen, placement, l
                   height: "auto",
                   filter: "blur(10px)",
                   transform: "scale(1.08)",
+                  // once the photo has faded in, stop drawing the blur behind it
+                  visibility: loaded ? "hidden" : "visible",
+                  transition: "visibility 0s 0.6s",
                 }}
               />
               <img
@@ -174,7 +178,7 @@ export function Polaroid({ photo, index, slotTop, isMobile, onOpen, placement, l
               {/* Warm cast */}
               <div style={{ position: "absolute", inset: 0, background: "rgba(160,100,30,0.06)", pointerEvents: "none", mixBlendMode: "multiply" }} />
               {/* Film grain */}
-              <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0.18, mixBlendMode: "overlay" }} xmlns="http://www.w3.org/2000/svg">
+              <svg className="photo-grain" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0.18, mixBlendMode: "overlay" }} xmlns="http://www.w3.org/2000/svg">
                 <rect width="100%" height="100%" filter="url(#shared-film)" />
               </svg>
             </>

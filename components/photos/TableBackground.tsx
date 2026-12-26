@@ -26,7 +26,7 @@ export function TableBackground() {
       />
 
       {/* Fine grain */}
-      <div style={{ ...fullFixed, zIndex: 3, opacity: 0.09, mixBlendMode: "overlay" }}>
+      <div className="photo-grain" style={{ ...fullFixed, zIndex: 3, opacity: 0.09, mixBlendMode: "overlay" }}>
         <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} xmlns="http://www.w3.org/2000/svg">
           <defs>
             <filter id="surface-grain">
@@ -39,7 +39,7 @@ export function TableBackground() {
       </div>
 
       {/* Coarse grain overlay */}
-      <svg style={{ ...fullFixed, zIndex: 6, width: "100%", height: "100%", opacity: 0.35, mixBlendMode: "overlay" }} xmlns="http://www.w3.org/2000/svg">
+      <svg className="photo-grain" style={{ ...fullFixed, zIndex: 6, width: "100%", height: "100%", opacity: 0.35, mixBlendMode: "overlay" }} xmlns="http://www.w3.org/2000/svg">
         <defs>
           <filter id="grain-overlay">
             <feTurbulence type="fractalNoise" baseFrequency="0.68" numOctaves="3" seed="11" stitchTiles="stitch" />
