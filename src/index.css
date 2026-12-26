@@ -486,3 +486,9 @@ html.light .seasonal-christmas i {
 @media (prefers-reduced-motion: reduce) {
   .seasonal { display: none; }
 }
+
+/* No snow over the photos on phones and tablets: that table's blended grain
+   sits above the flakes, so every frame would re-blend the whole screen. */
+@media (pointer: coarse) {
+  .photos-page .seasonal { display: none; }
+}

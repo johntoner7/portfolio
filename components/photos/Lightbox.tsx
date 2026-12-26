@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence, animate, useReducedMotion } from "framer-motion";
 import { X, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Photo } from "@/hooks/usePhotos";
@@ -193,6 +194,13 @@ export function Lightbox({ photo, groupPhotos, onClose, onCurrentChange, onLand 
   const canGoPrev = currentIndex > 0;
   const canGoNext = currentIndex < groupPhotos.length - 1;
 
+  // Narrow the print for a tall photo, so it clears the close button above and
+  // the arrows below. `chrome` is the height everything but the image takes.
+  const ratio = photoRatios.get(current.id);
+  const chrome = isMobile ? 230 : 130;
+  const sidePadding = isMobile ? 20 : 24;
+  const fitWidth = ratio ? `calc((100dvh - ${chrome}px) * ${ratio} + ${sidePadding}px)` : undefined;
+
   const navBtn: React.CSSProperties = {
     width: 52,
     height: 52,
@@ -208,7 +216,9 @@ export function Lightbox({ photo, groupPhotos, onClose, onCurrentChange, onLand 
     flexShrink: 0,
   };
 
-  return (
+  // Rendered on <body>: inside the scrapbook's own stacking layer, no z-index
+  // could lift the viewer above the site header.
+  return createPortal(
     <div
       style={{
         position: "fixed",
@@ -218,6 +228,8 @@ export function Lightbox({ photo, groupPhotos, onClose, onCurrentChange, onLand 
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
+        paddingTop: isMobile ? 60 : 0,
+        boxSizing: "border-box",
       }}
       onClick={requestClose}
     >
@@ -244,7 +256,7 @@ export function Lightbox({ photo, groupPhotos, onClose, onCurrentChange, onLand 
         }}
         style={{
           position: "absolute",
-          top: isMobile ? 64 : 16,
+          top: 16,
           right: 16,
           background: "rgba(255,255,255,0.92)",
           border: "none",
@@ -290,7 +302,7 @@ export function Lightbox({ photo, groupPhotos, onClose, onCurrentChange, onLand 
             </div>
           )}
 
-          <div ref={flightRef} style={{ flex: 1, minWidth: 0, willChange: "transform" }}>
+          <div ref={flightRef} style={{ flex: 1, minWidth: 0, maxWidth: fitWidth, margin: "0 auto", willChange: "transform" }}>
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.div
                 key={current.id}
@@ -377,6 +389,7 @@ export function Lightbox({ photo, groupPhotos, onClose, onCurrentChange, onLand 
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
