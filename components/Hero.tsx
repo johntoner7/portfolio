@@ -127,7 +127,7 @@ export function Hero() {
           <h1 id="hero-name" className="font-display text-[clamp(3rem,min(8vw,12svh),7rem)] leading-[0.92] tracking-[-0.03em] text-ink">
             {hero.title}
           </h1>
-          <SeasonalVisitor spot="name" className="absolute -left-3 -top-5 h-9 w-9 sm:-left-5 sm:-top-7 sm:h-12 sm:w-12" />
+          <SeasonalVisitor spot="name" className="absolute -left-3 -top-7 h-8 w-8 sm:-left-5 sm:-top-7 sm:h-12 sm:w-12" />
         </div>
         <div className="flex flex-col gap-4 sm:gap-6">
           <p className="max-w-xl text-base leading-relaxed text-muted sm:text-lg lg:text-[19px]">{hero.copy}</p>
